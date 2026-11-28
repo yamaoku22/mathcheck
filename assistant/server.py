@@ -28,7 +28,11 @@ import os
 import re
 import sqlite3
 import time
+import urllib.parse
+import urllib.request
 import uuid
+import xml.etree.ElementTree as ET
+from email.utils import parsedate_to_datetime
 from contextlib import closing
 from datetime import date, datetime, timedelta
 from typing import Literal
@@ -641,6 +645,107 @@ def delete_account(id: str) -> dict:
         return {"deleted": account_out(row)}
 
 
+# ----- outside information: weather and news (fetched by the server, cached briefly) -----
+
+HOME_PLACE = os.environ.get("ASSISTANT_PLACE", "東京")
+_cache: dict[str, tuple[float, object]] = {}
+WMO = {0: "快晴", 1: "晴れ", 2: "晴れ時々くもり", 3: "くもり", 45: "霧", 48: "霧", 51: "霧雨", 53: "霧雨", 55: "霧雨",
+       56: "着氷性の霧雨", 57: "着氷性の霧雨", 61: "小雨", 63: "雨", 65: "大雨", 66: "着氷性の雨", 67: "着氷性の雨",
+       71: "小雪", 73: "雪", 75: "大雪", 77: "雪", 80: "にわか雨", 81: "にわか雨", 82: "激しいにわか雨",
+       85: "にわか雪", 86: "強いにわか雪", 95: "雷雨", 96: "雷雨（ひょう）", 99: "激しい雷雨（ひょう）"}
+NEWS_FEEDS = {"main": "cat0", "society": "cat1", "science": "cat3", "politics": "cat4", "economy": "cat5",
+              "international": "cat6", "sports": "cat7"}
+
+
+def _fetch(url: str, ttl: float) -> bytes:
+    hit = _cache.get(url)
+    if hit and time.time() - hit[0] < ttl:
+        return hit[1]  # type: ignore[return-value]
+    req = urllib.request.Request(url, headers={"User-Agent": "voice-secretary/1.0", "Accept-Language": "ja"})
+    try:
+        with urllib.request.urlopen(req, timeout=8) as r:
+            body = r.read(2_000_000)
+    except Exception as e:  # network errors become a readable tool error
+        raise ToolError(f"could not reach {urllib.parse.urlparse(url).hostname}: {e}") from None
+    _cache[url] = (time.time(), body)
+    return body
+
+
+def _geocode(place: str) -> dict:
+    q = urllib.parse.urlencode({"name": place, "count": 1, "language": "ja", "format": "json"})
+    data = json.loads(_fetch(f"https://geocoding-api.open-meteo.com/v1/search?{q}", 86400))
+    res = (data.get("results") or [])
+    if not res and place.endswith(("市", "区", "町", "村")):
+        return _geocode(place[:-1])
+    if not res:
+        raise ToolError(f"place not found: {place!r}")
+    r = res[0]
+    return {"name": r.get("name") or place, "region": r.get("admin1") or "", "lat": r["latitude"], "lon": r["longitude"]}
+
+
+@mcp.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=True))
+def get_weather(place: str = "", days: int = 3) -> dict:
+    """Current weather and the forecast for the next days (1-7) at a place (city name, Japanese is fine).
+    Defaults to the user's home area. Temperatures in °C, precipitation chance in %."""
+    loc = _geocode(place.strip() or HOME_PLACE)
+    n = max(1, min(7, int(days)))
+    q = urllib.parse.urlencode({
+        "latitude": loc["lat"], "longitude": loc["lon"], "timezone": "Asia/Tokyo", "forecast_days": n,
+        "current": "temperature_2m,apparent_temperature,weather_code,precipitation,wind_speed_10m,relative_humidity_2m",
+        "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"})
+    d = json.loads(_fetch(f"https://api.open-meteo.com/v1/forecast?{q}", 900))
+    cur, daily = d.get("current") or {}, d.get("daily") or {}
+    days_out = []
+    for i, day in enumerate(daily.get("time") or []):
+        pick = lambda k: (daily.get(k) or [None] * (i + 1))[i]
+        days_out.append({"date": day, "weather": WMO.get(pick("weather_code"), str(pick("weather_code"))),
+                         "max": pick("temperature_2m_max"), "min": pick("temperature_2m_min"),
+                         "rain_chance": pick("precipitation_probability_max")})
+    return {"place": f"{loc['region']} {loc['name']}".strip(),
+            "now": {"time": cur.get("time"), "weather": WMO.get(cur.get("weather_code"), str(cur.get("weather_code"))),
+                    "temp": cur.get("temperature_2m"), "feels_like": cur.get("apparent_temperature"),
+                    "humidity": cur.get("relative_humidity_2m"), "wind_kmh": cur.get("wind_speed_10m"),
+                    "precipitation_mm": cur.get("precipitation")},
+            "days": days_out, "source": "Open-Meteo"}
+
+
+def _rss_items(xml: bytes, limit: int) -> list[dict]:
+    root = ET.fromstring(xml)
+    out = []
+    for it in root.iter("item"):
+        title = (it.findtext("title") or "").strip()
+        if not title:
+            continue
+        when = it.findtext("pubDate") or ""
+        try:
+            when = parsedate_to_datetime(when).astimezone(TZ).strftime("%Y-%m-%d %H:%M")
+        except (TypeError, ValueError):
+            pass
+        desc = re.sub(r"<[^>]+>", "", it.findtext("description") or "").strip()
+        src = it.find("source")
+        out.append({"title": title, "published": when, "summary": desc[:200] or None,
+                    "source": (src.text.strip() if src is not None and src.text else None),
+                    "link": (it.findtext("link") or "").strip() or None})
+        if len(out) >= limit:
+            break
+    return out
+
+
+@mcp.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=True))
+def get_news(topic: str = "", category: Literal["main", "society", "politics", "economy", "international",
+                                                 "science", "sports"] = "main", limit: int = 8) -> dict:
+    """Latest Japanese news headlines. With topic, searches news about it (Google News); otherwise the NHK headlines
+    for the category. Returns title, time, short summary and link for each."""
+    n = max(1, min(20, int(limit)))
+    t = topic.strip()
+    if t:
+        q = urllib.parse.urlencode({"q": t, "hl": "ja", "gl": "JP", "ceid": "JP:ja"})
+        items, src = _rss_items(_fetch(f"https://news.google.com/rss/search?{q}", 600), n), "Google ニュース"
+    else:
+        items, src = _rss_items(_fetch(f"https://www3.nhk.or.jp/rss/news/{NEWS_FEEDS.get(category, 'cat0')}.xml", 600), n), "NHK"
+    return {"topic": t or None, "category": None if t else category, "source": src, "items": items}
+
+
 # ----- mail that needs action -----
 
 @mcp.tool(annotations=WRITE)
@@ -726,7 +831,7 @@ APP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app")
 API_TOOLS = {f.__name__: f for f in (
     get_today, briefing, list_tasks, add_task, update_task, delete_task, add_transaction, list_transactions,
     delete_transaction, set_budget, add_event, list_events, update_event, delete_event, save_mail, list_mails,
-    update_mail, delete_mail, set_account_balance, list_accounts, delete_account, money_trend)}
+    update_mail, delete_mail, set_account_balance, list_accounts, delete_account, money_trend, get_weather, get_news)}
 NO_STORE = {"Cache-Control": "no-store"}
 
 

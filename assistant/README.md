@@ -20,6 +20,7 @@
 | タスク | `add_task` / `list_tasks` / `update_task` / `delete_task` | `update_task(done=true)` で完了 |
 | お金 | `add_transaction` / `list_transactions` / `delete_transaction` / `set_budget` / `money_trend` | 円・カテゴリ・メモ・日付、月予算、月ごとの推移 |
 | 総資産 | `set_account_balance` / `list_accounts` / `delete_account` | 口座ごとの残高（銀行・証券・現金・電子マネー・ポイント・暗号資産・カード未払い・ローン）、純資産、残高推移 |
+| 外の情報 | `get_weather` / `get_news` | 天気（Open-Meteo、登録不要）と最新ニュース（NHK の公開 RSS、話題指定は Google ニュース） |
 | メール | `save_mail` / `list_mails` / `update_mail` / `delete_mail` | 対応が必要なメールだけを保存（open / waiting / done） |
 
 **取り込み時の重複防止**：`add_event`・`add_transaction`・`save_mail` に元のアプリでの ID を `external_id` として渡すと、同じ ID は更新になり、何度取り込んでも重複しません（Google カレンダー、Money Forward、Gmail など）。

@@ -199,6 +199,14 @@ nav.tabs .badge[data-n]::after{content:attr(data-n);position:absolute;top:-4px;r
 .vs-cal-pad{min-height:58px}
 .vs-cal.compact .vs-cal-d,.vs-cal.compact .vs-cal-pad{min-height:44px}
 #calDay{margin-top:10px}
+.wx{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}
+.wx-ic{font-size:40px;line-height:1;filter:drop-shadow(0 0 10px rgba(86,219,234,.35))}
+.wx-main b{font:600 34px/1 var(--f-num);margin-right:8px}
+.wx-main span{font-size:15px}
+.wx-today{text-align:right;font:600 13px var(--f-num);color:var(--muted)}
+.wx-today .rain{font-size:15px;color:var(--fg)} .wx-today .rain.hi{color:var(--cyan)}
+.wx-days{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(86,219,234,.08)}
+.wx-days > div{display:flex;flex-direction:column;font-size:13px}
 .card > h2{cursor:pointer}
 .fullbg{position:fixed;inset:0;z-index:29;background:rgba(0,4,8,.7)}
 .card.full{position:fixed;z-index:30;top:calc(var(--sat) + 8px);bottom:calc(var(--sab) + 8px);left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));
@@ -224,6 +232,7 @@ body.noscroll{overflow:hidden}
 <main>
   <section class="view" data-v="today">
     <div class="tiles" id="tiles"></div>
+    <div class="card"><h2>WEATHER<span class="jp">天気</span><span class="r"><button class="btn ghost" id="placeBtn">場所</button></span></h2><div id="weather"></div></div>
     <div class="card"><h2>TODAY<span class="jp">今日の予定</span></h2><div id="todayEvents"></div></div>
     <div class="card"><h2>URGENT<span class="jp">急ぎのタスク</span></h2><div id="urgent"></div></div>
     <div class="card"><h2>MAIL<span class="jp">要対応</span></h2><div id="todayMail"></div></div>
@@ -298,6 +307,8 @@ async function load() {
   loading = (async () => {
     try {
       const soft = p => p.catch(() => null);
+      let place = ""; try { place = localStorage.getItem("vs-place") || ""; } catch (_) {}
+      soft(call("get_weather", { place, days: 3 })).then(w => { S.weather = w; renderWeather(); });
       const [tasks, events, mails, money, assets, trendM] = await Promise.all([
         call("list_tasks", { include_done: true }), call("list_events", { days: 30 }), call("list_mails", { status: "all", limit: 100 }),
         call("list_transactions", { month: S.month }), soft(call("list_accounts", { days: 3650 })), soft(call("money_trend", { months: 12 }))]);
@@ -364,6 +375,7 @@ function grouped(box, evs) {
   box.replaceChildren(...kids);
 }
 function render() {
+  renderWeather();
   const td = today(), now = nowTZ(), hm = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
   const open = openTasks(), over = open.filter(t => t.due && t.due < td), dueT = open.filter(t => t.due === td);
   const evT = S.events.filter(e => e.date === td), next = evT.find(e => !e.start || (e.end || e.start) >= hm);
@@ -388,6 +400,31 @@ function render() {
   $("#bMail").toggleAttribute("data-n", mOpen.length > 0); if (mOpen.length) $("#bMail").dataset.n = mOpen.length;
   if (S.at) { const d = nowTZ(S.at); $("#updated").textContent = `最終更新 ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
 }
+/* ---------- weather ---------- */
+const WX_ICON = w => /雷/.test(w) ? "⛈" : /雪/.test(w) ? "❄" : /雨/.test(w) ? "☂" : /霧/.test(w) ? "🌫" : /くもり/.test(w) && !/晴/.test(w) ? "☁" : /時々くもり/.test(w) ? "⛅" : "☀";
+function renderWeather() {
+  const box = $("#weather"), w = S.weather;
+  if (!w) { box.replaceChildren(h("div", { class: "empty" }, S.loaded ? "天気を取得できませんでした（サーバーの更新後に使えます）。" : "読み込み中…")); return; }
+  const n = w.now || {}, d = w.days || [], today0 = d[0] || {};
+  box.replaceChildren(
+    h("div", { class: "wx" },
+      h("div", { class: "wx-ic", "aria-hidden": "true" }, WX_ICON(n.weather || "")),
+      h("div", { class: "wx-main" }, h("b", {}, n.temp != null ? `${Math.round(n.temp)}°` : "—"), h("span", {}, n.weather || ""),
+        h("div", { class: "s" }, `${w.place}　体感 ${n.feels_like != null ? Math.round(n.feels_like) + "°" : "—"}`)),
+      h("div", { class: "wx-today" }, h("div", {}, `最高 ${today0.max != null ? Math.round(today0.max) + "°" : "—"} / 最低 ${today0.min != null ? Math.round(today0.min) + "°" : "—"}`),
+        h("div", { class: "rain" + ((today0.rain_chance || 0) >= 50 ? " hi" : "") }, `☂ ${today0.rain_chance != null ? today0.rain_chance + "%" : "—"}`))),
+    h("div", { class: "wx-days" }, d.slice(1, 3).map(x => h("div", {}, h("span", { class: "s" }, md(x.date)), h("span", {}, `${WX_ICON(x.weather)} ${x.weather}`),
+      h("span", { class: "s" }, `${Math.round(x.max)}° / ${Math.round(x.min)}°　☂${x.rain_chance ?? "—"}%`)))));
+}
+$("#placeBtn").addEventListener("click", () => {
+  let cur = ""; try { cur = localStorage.getItem("vs-place") || ""; } catch (_) {}
+  sheet("天気の場所", [field("市区町村名（例: 柏、渋谷、大阪）", "place", { value: cur, placeholder: "東京" })], async fd => {
+    const place = String(fd.get("place") || "").trim();
+    S.weather = await call("get_weather", { place, days: 3 });
+    try { localStorage.setItem("vs-place", place); } catch (_) {}
+    renderWeather();
+  });
+});
 /* ---------- money calendar ---------- */
 function txRow(x) {
   return h("div", { class: "row" }, h("span", { class: "tm all" }, x.memo ? x.category || "" : ""),
@@ -573,7 +610,9 @@ document.querySelectorAll(".card > h2").forEach(h2 => h2.addEventListener("click
 /* ---------- read-aloud briefing (iPhone's own voice, free) ---------- */
 function briefingText() {
   const td = today(), d = nowTZ(), open = openTasks(), over = open.filter(t => t.due && t.due < td), dueT = open.filter(t => t.due === td);
+  const wx = S.weather && S.weather.days && S.weather.days[0];
   const ev = S.events.filter(e => e.date === td), mOpen = S.mails.filter(m => m.status === "open"), parts = [`${d.getMonth() + 1}月${d.getDate()}日、${WD[d.getDay()]}曜日です。`];
+  if (wx) parts.push(`天気は${wx.weather}、最高${Math.round(wx.max)}度、最低${Math.round(wx.min)}度${wx.rain_chance >= 50 ? `、雨の確率は${wx.rain_chance}パーセントなので傘があると安心です` : ""}。`);
   parts.push(ev.length ? `今日の予定は${ev.length}件。` + ev.slice(0, 4).map(e => `${e.start ? e.start.replace(":", "時").replace(/時00$/, "時") + "から" : ""}${e.title}`).join("、") + "。" : "今日の予定はありません。");
   if (over.length) parts.push(`期限切れのやることが${over.length}件あります。${over[0].title}。`);
   if (dueT.length) parts.push(`今日までのやることは${dueT.length}件。${dueT.slice(0, 3).map(t => t.title).join("、")}。`);
