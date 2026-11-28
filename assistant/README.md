@@ -35,7 +35,25 @@ python server.py   # http://127.0.0.1:8000/mcp
 
 ## 公開する（Muse から使うには必須）
 
-Muse はインターネット上の HTTPS の MCP サーバーにしかつながりません。Docker が動く所ならどこでも公開できます（Fly.io、Render、Cloud Run など）。
+Muse はインターネット上の HTTPS の MCP サーバーにしかつながりません。
+
+### Fly.io（推奨・`fly.toml` 同梱）
+
+```bash
+cd assistant
+# 1. fly.toml の app = "voice-secretary-change-me" を、誰も使っていない名前に書き換える
+fly apps create <その名前>
+fly volumes create data --region nrt --size 1
+TOKEN=$(python3 -c "import secrets;print(secrets.token_urlsafe(32))"); echo "$TOKEN"   # 表示された値を控える
+fly secrets set ASSISTANT_TOKEN="$TOKEN"
+fly deploy
+fly scale count 1            # SQLite はマシン1台で使う
+curl https://<その名前>.fly.dev/healthz   # → ok
+```
+
+Fly に登録したトークンは後から表示できません。忘れたら上の2行をもう一度実行して作り直してください（クライアント側の設定も更新が必要です）。
+
+### その他（Docker が動く所ならどこでも）
 
 ```bash
 docker build -t voice-secretary .

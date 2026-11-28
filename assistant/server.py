@@ -300,6 +300,8 @@ def build_app():
     if len(token) < 16:
         raise SystemExit("Set ASSISTANT_TOKEN to a random secret of at least 16 characters.")
     public = os.environ.get("PUBLIC_HOST", "").strip()
+    if not public and os.environ.get("FLY_APP_NAME"):  # set automatically on Fly.io
+        public = os.environ["FLY_APP_NAME"] + ".fly.dev"
     host = os.environ.get("HOST", "127.0.0.1")
     security = None
     if public:

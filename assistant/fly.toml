@@ -1,0 +1,38 @@
+# Fly.io config for the Voice Secretary MCP server.
+# Change `app` to a name nobody else has taken; the server will live at https://<app>.fly.dev/mcp
+app = "voice-secretary-change-me"
+primary_region = "nrt"  # Tokyo
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  HOST = "0.0.0.0"
+  PORT = "8000"
+  ASSISTANT_DB = "/data/assistant.db"
+  ASSISTANT_TZ = "Asia/Tokyo"
+  # ASSISTANT_TOKEN is a secret: set it with `fly secrets set`, never here.
+
+# SQLite lives on this volume, so it survives deploys and restarts.
+[mounts]
+  source = "data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  # Sleep when idle to keep costs near zero; "suspend" wakes in well under a second.
+  auto_stop_machines = "suspend"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/healthz"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
