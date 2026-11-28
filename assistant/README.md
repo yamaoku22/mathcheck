@@ -1,0 +1,60 @@
+# ボイス秘書 (Voice Secretary)
+
+声で「やること」「お金」「メール」を管理するアシスタント。2つの部品でできています。
+
+| 部品 | 場所 | 役割 |
+|---|---|---|
+| 画面（claude.ai アーティファクト） | `web/voice-secretary.html` | 音声入力・読み上げ・Gmail・タスク・家計簿。claude.ai 上で動く |
+| MCP サーバー | `server.py` | タスクと家計簿を MCP で公開。Meta Muse・Claude・Cursor などから同じデータを操作できる |
+
+> 現状、画面のデータは claude.ai 側に、MCP サーバーのデータはサーバーの SQLite に保存されるため、まだ別々です。
+> 一本化するには、画面からこの MCP サーバーを呼ぶように切り替えます（サーバーを公開した後の次のステップ）。
+
+## MCP サーバーのツール
+
+| ツール | 内容 |
+|---|---|
+| `get_today` | 今日の日付・曜日・時刻（`ASSISTANT_TZ`、既定は Asia/Tokyo） |
+| `briefing` | 期限切れ・今日・3日以内のタスク、重要タスク、今月の収支と予算残り |
+| `list_tasks` / `add_task` / `update_task` / `delete_task` | やること管理（`update_task(done=true)` で完了） |
+| `add_transaction` / `list_transactions` / `delete_transaction` | 家計簿（円・カテゴリ・メモ・日付） |
+| `set_budget` | 月の支出予算 |
+
+Gmail は Muse や Claude がそれぞれ自分の Gmail 連携を持っているので、このサーバーには入れていません。
+
+## ローカルで動かす
+
+```bash
+cd assistant
+pip install -r requirements.txt
+export ASSISTANT_TOKEN=$(python -c "import secrets;print(secrets.token_urlsafe(32))")
+python server.py   # http://127.0.0.1:8000/mcp
+```
+
+すべてのリクエストに `Authorization: Bearer $ASSISTANT_TOKEN` が必要です（`/healthz` を除く）。
+
+## 公開する（Muse から使うには必須）
+
+Muse はインターネット上の HTTPS の MCP サーバーにしかつながりません。Docker が動く所ならどこでも公開できます（Fly.io、Render、Cloud Run など）。
+
+```bash
+docker build -t voice-secretary .
+docker run -p 8000:8000 -v $PWD/data:/data \
+  -e ASSISTANT_TOKEN=... -e PUBLIC_HOST=assistant.example.com voice-secretary
+```
+
+- `/data` は永続ボリュームにしてください（SQLite の保存先）。
+- `PUBLIC_HOST` に公開ホスト名を入れると Host ヘッダーの検証が有効になります。
+
+## Meta Muse に登録する
+
+1. 上の手順で `https://<あなたのホスト>/mcp` を公開する。
+2. muse.ai/platform の Connector 申請フォームで「既存の MCP サーバー」を選び、URL と認証方式「API キー（Bearer）」とトークンを入力する。
+3. Meta の審査を通ると Muse のコネクタ一覧に出る。
+
+Claude（claude.ai → 設定 → コネクタ → カスタムコネクタ）や Claude Code（`claude mcp add --transport http voice-secretary https://<host>/mcp --header "Authorization: Bearer <token>"`）からも同じサーバーを使えます。
+
+## 注意
+
+- 個人用の単一ユーザー設計です。トークンを知っている人は誰でもデータを読み書きできます。
+- Muse の Connector Platform は 2026年9月に始まったばかりで、要件（OAuth 必須かどうか等）が変わる可能性があります。審査で OAuth を求められたら、`MCPServer(auth_server_provider=...)` で OAuth を追加します。
