@@ -21,6 +21,7 @@ Environment:
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import sqlite3
@@ -315,8 +316,50 @@ def build_app():
         security = TransportSecuritySettings(enable_dns_rebinding_protection=True,
                                              allowed_hosts=[PUBLIC_HOST, f"{PUBLIC_HOST}:*"],
                                              allowed_origins=[f"https://{PUBLIC_HOST}"])
-    return mcp.streamable_http_app(stateless_http=True, json_response=True, transport_security=security,
-                                   host=os.environ.get("HOST", "127.0.0.1"))
+    app = mcp.streamable_http_app(stateless_http=True, json_response=True, transport_security=security,
+                                  host=os.environ.get("HOST", "127.0.0.1"))
+    return AdvertisePublicClients(app)
+
+
+class AdvertisePublicClients:
+    """Adds "none" to token_endpoint_auth_methods_supported in the authorization-server metadata.
+
+    Public clients (Meta Muse, claude.ai) register without a secret and use PKCE; the SDK already
+    accepts them, but its metadata only lists secret-based methods, which strict clients read as
+    "public clients not supported".
+    """
+
+    PATH = "/.well-known/oauth-authorization-server"
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope.get("path") != self.PATH:
+            return await self.app(scope, receive, send)
+        start, chunks = {}, []
+
+        async def capture(message):
+            if message["type"] == "http.response.start":
+                start.update(message)
+            elif message["type"] == "http.response.body":
+                chunks.append(message.get("body", b""))
+                if not message.get("more_body"):
+                    body = b"".join(chunks)
+                    try:
+                        meta = json.loads(body)
+                        for key in ("token_endpoint_auth_methods_supported", "revocation_endpoint_auth_methods_supported"):
+                            if isinstance(meta.get(key), list) and "none" not in meta[key]:
+                                meta[key].append("none")
+                        body = json.dumps(meta).encode()
+                    except ValueError:
+                        pass
+                    headers = [(k, v) for k, v in start.get("headers", []) if k.lower() != b"content-length"]
+                    headers.append((b"content-length", str(len(body)).encode()))
+                    await send({**start, "headers": headers})
+                    await send({"type": "http.response.body", "body": body})
+
+        await self.app(scope, receive, capture)
 
 
 if __name__ == "__main__":

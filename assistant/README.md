@@ -77,11 +77,14 @@ OAuth の中身：クライアントの自動登録（Dynamic Client Registratio
 
 設定 → コネクタ → カスタムコネクタを追加 → URL に `https://<host>/mcp` → 追加 → ログイン画面で合言葉を入力。
 
-### Meta Muse に登録する
+### Meta Muse につなぐ
 
-1. muse.ai/platform の Connector 申請フォームで「既存の MCP サーバー」を選ぶ。
-2. URL `https://<host>/mcp`、認証方式「OAuth」を選ぶ（自動登録に対応しているので、クライアントIDの入力は不要なはず）。
-3. Meta の審査を通ると Muse のコネクタ一覧に出る。審査担当が接続テストする場合は、合言葉を伝える必要がある点に注意。
+**自分だけで使う（審査なし）**：Muse の 設定 → コネクタ → カスタムコネクタを追加 → URL `https://<host>/mcp` → サインイン画面で合言葉を入力。
+画面に設定がない場合は、Muse のチャットで「`https://<host>/mcp` の MCP サーバーをカスタムコネクタとして追加して」と頼む。
+
+Muse は自動登録（DCR）・秘密鍵なしの公開クライアント・PKCE で接続し、コールバックは `https://agent.meta.ai/api/hatch/oauth/callback` などと報告されています。このサーバーは自動登録されたどのリダイレクト先も受け付けるので、追加の設定は不要です。
+
+**みんなに公開する（審査あり）**：platform.muse.ai から申請。審査には事業者確認とテスト用アカウントが必要とされており、個人用のこのサーバーには向きません。
 
 Claude Code（`claude mcp add --transport http voice-secretary https://<host>/mcp --header "Authorization: Bearer <token>"`）からも同じサーバーを使えます。
 
