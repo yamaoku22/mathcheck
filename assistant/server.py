@@ -57,6 +57,7 @@ oauth = SingleUserOAuthProvider(DB_PATH, TOKEN, BASE_URL)
 
 Priority = Literal["high", "normal", "low"]
 TxType = Literal["expense", "income"]
+MailStatus = Literal["open", "waiting", "done"]
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS tasks (
@@ -72,7 +73,21 @@ CREATE TABLE IF NOT EXISTS money (
 );
 CREATE INDEX IF NOT EXISTS money_date ON money(date);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS events (
+  id TEXT PRIMARY KEY, title TEXT NOT NULL, date TEXT NOT NULL, start TEXT NOT NULL DEFAULT '',
+  end_time TEXT NOT NULL DEFAULT '', location TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
+  external_id TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS events_date ON events(date, start);
+CREATE TABLE IF NOT EXISTS mails (
+  id TEXT PRIMARY KEY, sender TEXT NOT NULL DEFAULT '', subject TEXT NOT NULL DEFAULT '',
+  summary TEXT NOT NULL DEFAULT '', received TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'open',
+  url TEXT NOT NULL DEFAULT '', external_id TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
 """
+MIGRATIONS = [("money", "external_id", "TEXT NOT NULL DEFAULT ''")]
+MAIL_STATUSES = ("open", "waiting", "done")
 
 PRIORITY_ORDER = {"high": 0, "normal": 1, "low": 2}
 
@@ -81,7 +96,40 @@ def db() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    for table, col, decl in MIGRATIONS:
+        if col not in {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
     return conn
+
+
+def now_ms() -> int:
+    return int(time.time() * 1000)
+
+
+def check_time(value: str | None, field: str) -> str:
+    v = (value or "").strip()
+    if not v:
+        return ""
+    m = re.fullmatch(r"(\d{1,2}):(\d{2})", v)
+    if not m or int(m[1]) > 23 or int(m[2]) > 59:
+        raise ToolError(f"{field} must be HH:MM (24h), got {value!r}")
+    return f"{int(m[1]):02d}:{m[2]}"
+
+
+def check_url(value: str | None) -> str:
+    v = (value or "").strip()
+    return v if v.startswith("https://") else ""
+
+
+def event_out(r: sqlite3.Row) -> dict:
+    return {"id": r["id"], "title": r["title"], "date": r["date"], "start": r["start"] or None,
+            "end": r["end_time"] or None, "location": r["location"] or None, "note": r["note"] or None}
+
+
+def mail_out(r: sqlite3.Row) -> dict:
+    return {"id": r["id"], "from": r["sender"], "subject": r["subject"], "summary": r["summary"] or None,
+            "received": r["received"] or None, "status": r["status"], "url": r["url"] or None,
+            "external_id": r["external_id"] or None}
 
 
 def today() -> date:
@@ -147,13 +195,17 @@ mcp = MCPServer(
     ),
     name="voice-secretary",
     title="Voice Secretary",
-    description="Personal to-do list and household budget (家計簿) you can manage by voice.",
+    description="The user's single home for tasks, schedule, money (家計簿) and mail that needs action.",
     instructions=(
-        "This server holds the user's to-do list and money records. "
-        "Dates are YYYY-MM-DD in the user's time zone; call get_today first when the user says "
+        "This server is the user's one place for tasks, calendar events, money records and emails that need action. "
+        "Dates are YYYY-MM-DD and times HH:MM in the user's time zone; call get_today first when the user says "
         "'tomorrow', 'Friday', etc. Amounts are whole Japanese yen. "
         "Use add_transaction for spending ('ランチ980円') and income ('バイト代が入った'). "
-        "Mark tasks finished with update_task(done=true) rather than deleting them."
+        "Mark tasks finished with update_task(done=true) rather than deleting them. "
+        "When importing from another source (Google Calendar, Gmail, Money Forward, ...), always pass that source's "
+        "own id as external_id, so importing again updates the same item instead of creating a duplicate. "
+        "Save only emails that need the user to do something (reply, pay, submit, decide) with save_mail, with a one-line "
+        "summary of what is needed; mark them done with update_mail(status='done') once handled."
     ),
 )
 
@@ -172,20 +224,28 @@ def get_today() -> dict:
 
 @mcp.tool(annotations=RO)
 def briefing() -> dict:
-    """Today's briefing: open tasks that are overdue, due today or within 3 days, high-priority tasks,
-    and this month's income, spending and budget left."""
+    """Today's briefing: today's and the next 3 days' events, open tasks that are overdue, due today or within
+    3 days, high-priority tasks, emails that need action, and this month's income, spending and budget left."""
     t = today()
     soon = (t + timedelta(days=3)).isoformat()
     with closing(db()) as conn:
         rows = conn.execute("SELECT * FROM tasks WHERE done=0").fetchall()
         s = month_summary(conn, t.isoformat()[:7])
+        ev = conn.execute("SELECT * FROM events WHERE date BETWEEN ? AND ? ORDER BY date, start",
+                          (t.isoformat(), soon)).fetchall()
+        mails = conn.execute("SELECT * FROM mails WHERE status='open' ORDER BY received DESC, created_at DESC").fetchall()
     overdue = [task_out(r) for r in rows if r["due"] and r["due"] < t.isoformat()]
     due_today = [task_out(r) for r in rows if r["due"] == t.isoformat()]
     upcoming = [task_out(r) for r in rows if r["due"] and t.isoformat() < r["due"] <= soon]
     important = [task_out(r) for r in rows if r["priority"] == "high" and not r["due"]]
     s.pop("items")
-    return {"date": t.isoformat(), "open_tasks": len(rows), "overdue": overdue, "due_today": due_today,
-            "due_within_3_days": upcoming, "high_priority_no_due": important, "money_this_month": s}
+    return {"date": t.isoformat(),
+            "events_today": [event_out(r) for r in ev if r["date"] == t.isoformat()],
+            "events_next_3_days": [event_out(r) for r in ev if r["date"] != t.isoformat()],
+            "open_tasks": len(rows), "overdue": overdue, "due_today": due_today,
+            "due_within_3_days": upcoming, "high_priority_no_due": important,
+            "mails_needing_action": len(mails), "mails": [mail_out(r) for r in mails[:5]],
+            "money_this_month": s}
 
 
 @mcp.tool(annotations=RO)
@@ -255,20 +315,29 @@ def delete_task(id: str) -> dict:
 
 
 @mcp.tool(annotations=WRITE)
-def add_transaction(type: TxType, amount: int, category: str = "", memo: str = "", date: str = "") -> dict:
+def add_transaction(type: TxType, amount: int, category: str = "", memo: str = "", date: str = "",
+                    external_id: str = "") -> dict:
     """Record money. type: expense (spent) or income (received). amount: whole yen.
     category: short Japanese label such as 食費, 交通, 日用品, 交際, 趣味, 学業, サブスク, 給料, その他.
-    date: YYYY-MM-DD, defaults to today."""
+    date: YYYY-MM-DD, defaults to today. external_id: the record's id in the source app (e.g. Money Forward)
+    when importing; a record with the same external_id is updated instead of duplicated."""
     amt = abs(int(amount))
     if amt == 0:
         raise ToolError("amount must be non-zero")
     row = {"id": uuid.uuid4().hex[:12], "type": "income" if type == "income" else "expense", "amount": amt,
            "category": (category.strip() or ("収入" if type == "income" else "その他"))[:40],
            "memo": memo.strip()[:200], "date": check_date(date) or today().isoformat(),
-           "created_at": int(time.time() * 1000)}
+           "created_at": now_ms(), "external_id": external_id.strip()[:200]}
     with closing(db()) as conn, conn:
-        conn.execute("INSERT INTO money VALUES(:id,:type,:amount,:category,:memo,:date,:created_at)", row)
-    return {k: row[k] for k in ("id", "type", "amount", "category", "memo", "date")}
+        old = conn.execute("SELECT id FROM money WHERE external_id=? AND external_id<>''", (row["external_id"],)).fetchone()
+        if old:
+            row["id"] = old["id"]
+            conn.execute("UPDATE money SET type=:type, amount=:amount, category=:category, memo=:memo, date=:date "
+                         "WHERE id=:id", row)
+        else:
+            conn.execute("INSERT INTO money(id,type,amount,category,memo,date,created_at,external_id) "
+                         "VALUES(:id,:type,:amount,:category,:memo,:date,:created_at,:external_id)", row)
+    return {**{k: row[k] for k in ("id", "type", "amount", "category", "memo", "date")}, "updated": bool(old)}
 
 
 @mcp.tool(annotations=RO)
@@ -298,6 +367,157 @@ def set_budget(amount: int) -> dict:
         conn.execute("INSERT INTO settings(key,value) VALUES('budget',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                      (str(amt),))
     return {"budget": amt or None}
+
+
+# ----- schedule -----
+
+@mcp.tool(annotations=WRITE)
+def add_event(title: str, date: str, start: str = "", end: str = "", location: str = "", note: str = "",
+              external_id: str = "") -> dict:
+    """Add a calendar event. date YYYY-MM-DD; start/end HH:MM (leave empty for all-day).
+    external_id: the event's id in the source calendar when importing; same id updates instead of duplicating."""
+    title = title.strip()
+    if not title:
+        raise ToolError("title is empty")
+    d = check_date(date)
+    if not d:
+        raise ToolError("date is required (YYYY-MM-DD)")
+    row = {"id": uuid.uuid4().hex[:12], "title": title[:200], "date": d, "start": check_time(start, "start"),
+           "end_time": check_time(end, "end"), "location": location.strip()[:200], "note": note.strip()[:500],
+           "external_id": external_id.strip()[:200], "created_at": now_ms()}
+    with closing(db()) as conn, conn:
+        old = conn.execute("SELECT id FROM events WHERE external_id=? AND external_id<>''", (row["external_id"],)).fetchone()
+        if old:
+            row["id"] = old["id"]
+            conn.execute("UPDATE events SET title=:title, date=:date, start=:start, end_time=:end_time, "
+                         "location=:location, note=:note WHERE id=:id", row)
+        else:
+            conn.execute("INSERT INTO events VALUES(:id,:title,:date,:start,:end_time,:location,:note,:external_id,:created_at)", row)
+        return {**event_out(conn.execute("SELECT * FROM events WHERE id=?", (row["id"],)).fetchone()), "updated": bool(old)}
+
+
+@mcp.tool(annotations=RO)
+def list_events(from_date: str = "", days: int = 14) -> list[dict]:
+    """List events from from_date (YYYY-MM-DD, default today) for the given number of days (1-366), in time order."""
+    start = check_date(from_date, "from_date") or today().isoformat()
+    span = max(1, min(366, int(days)))
+    last = (date.fromisoformat(start) + timedelta(days=span - 1)).isoformat()
+    with closing(db()) as conn:
+        rows = conn.execute("SELECT * FROM events WHERE date BETWEEN ? AND ? ORDER BY date, start='' DESC, start",
+                            (start, last)).fetchall()
+    return [event_out(r) for r in rows]
+
+
+@mcp.tool(annotations=WRITE)
+def update_event(id: str, title: str | None = None, date: str | None = None, start: str | None = None,
+                 end: str | None = None, location: str | None = None, note: str | None = None) -> dict:
+    """Change an event. Pass only the fields to change; start='' and end='' make it all-day."""
+    sets: dict[str, object] = {}
+    if title is not None:
+        if not title.strip():
+            raise ToolError("title is empty")
+        sets["title"] = title.strip()[:200]
+    if date is not None:
+        d = check_date(date)
+        if not d:
+            raise ToolError("date cannot be empty")
+        sets["date"] = d
+    if start is not None:
+        sets["start"] = check_time(start, "start")
+    if end is not None:
+        sets["end_time"] = check_time(end, "end")
+    if location is not None:
+        sets["location"] = location.strip()[:200]
+    if note is not None:
+        sets["note"] = note.strip()[:500]
+    with closing(db()) as conn, conn:
+        if sets:
+            cols = ", ".join(f"{k}=:{k}" for k in sets)
+            conn.execute(f"UPDATE events SET {cols} WHERE id=:id", {**sets, "id": id})
+        row = conn.execute("SELECT * FROM events WHERE id=?", (id,)).fetchone()
+        if not row:
+            raise ToolError(f"no event with id {id!r}")
+        return event_out(row)
+
+
+@mcp.tool(annotations=DELETE)
+def delete_event(id: str) -> dict:
+    """Delete an event."""
+    with closing(db()) as conn, conn:
+        row = conn.execute("SELECT * FROM events WHERE id=?", (id,)).fetchone()
+        if not row:
+            raise ToolError(f"no event with id {id!r}")
+        conn.execute("DELETE FROM events WHERE id=?", (id,))
+        return {"deleted": event_out(row)}
+
+
+# ----- mail that needs action -----
+
+@mcp.tool(annotations=WRITE)
+def save_mail(sender: str, subject: str, summary: str = "", received: str = "", url: str = "",
+              external_id: str = "", status: MailStatus | None = None) -> dict:
+    """Save an email that needs the user to act (reply, pay, submit, decide). summary: one line saying what is needed.
+    received: date or ISO datetime. url: https link to open it (e.g. Gmail). external_id: the mail's thread or
+    message id; saving the same external_id again updates it (and keeps its status unless status is given).
+    status: open (needs action, default), waiting (waiting for someone else), done."""
+    if not (sender.strip() or subject.strip()):
+        raise ToolError("sender or subject is required")
+    row = {"id": uuid.uuid4().hex[:12], "sender": sender.strip()[:200], "subject": subject.strip()[:300],
+           "summary": summary.strip()[:500], "received": received.strip()[:40], "url": check_url(url),
+           "external_id": external_id.strip()[:200], "status": status if status in MAIL_STATUSES else None,
+           "now": now_ms()}
+    with closing(db()) as conn, conn:
+        old = conn.execute("SELECT id FROM mails WHERE external_id=? AND external_id<>''", (row["external_id"],)).fetchone()
+        if old:
+            row["id"] = old["id"]
+            conn.execute("UPDATE mails SET sender=:sender, subject=:subject, summary=:summary, received=:received, "
+                         "url=:url, status=COALESCE(:status, status), updated_at=:now WHERE id=:id", row)
+        else:
+            row["status"] = row["status"] or "open"
+            conn.execute("INSERT INTO mails VALUES(:id,:sender,:subject,:summary,:received,:status,:url,:external_id,:now,:now)", row)
+        return {**mail_out(conn.execute("SELECT * FROM mails WHERE id=?", (row["id"],)).fetchone()), "updated": bool(old)}
+
+
+@mcp.tool(annotations=RO)
+def list_mails(status: Literal["open", "waiting", "done", "all"] = "open", limit: int = 50) -> list[dict]:
+    """List saved emails by status (default: open = still needs action), newest first."""
+    n = max(1, min(200, int(limit)))
+    with closing(db()) as conn:
+        if status == "all":
+            rows = conn.execute("SELECT * FROM mails ORDER BY received DESC, created_at DESC LIMIT ?", (n,)).fetchall()
+        else:
+            rows = conn.execute("SELECT * FROM mails WHERE status=? ORDER BY received DESC, created_at DESC LIMIT ?",
+                                (status, n)).fetchall()
+    return [mail_out(r) for r in rows]
+
+
+@mcp.tool(annotations=WRITE)
+def update_mail(id: str, status: MailStatus | None = None, summary: str | None = None) -> dict:
+    """Change a saved email's status (open / waiting / done) or summary."""
+    sets: dict[str, object] = {}
+    if status is not None:
+        sets["status"] = status
+    if summary is not None:
+        sets["summary"] = summary.strip()[:500]
+    with closing(db()) as conn, conn:
+        if sets:
+            cols = ", ".join(f"{k}=:{k}" for k in sets)
+            conn.execute(f"UPDATE mails SET {cols}, updated_at=:now WHERE id=:id", {**sets, "id": id, "now": now_ms()})
+        row = conn.execute("SELECT * FROM mails WHERE id=?", (id,)).fetchone()
+        if not row:
+            raise ToolError(f"no mail with id {id!r}")
+        return mail_out(row)
+
+
+@mcp.tool(annotations=DELETE)
+def delete_mail(id: str) -> dict:
+    """Remove a saved email from the list (does not touch the real mailbox)."""
+    with closing(db()) as conn, conn:
+        row = conn.execute("SELECT * FROM mails WHERE id=?", (id,)).fetchone()
+        if not row:
+            raise ToolError(f"no mail with id {id!r}")
+        conn.execute("DELETE FROM mails WHERE id=?", (id,))
+        return {"deleted": mail_out(row)}
 
 
 @mcp.custom_route("/healthz", methods=["GET"])

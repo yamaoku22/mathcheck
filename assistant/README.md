@@ -12,15 +12,17 @@
 
 ## MCP サーバーのツール
 
-| ツール | 内容 |
-|---|---|
-| `get_today` | 今日の日付・曜日・時刻（`ASSISTANT_TZ`、既定は Asia/Tokyo） |
-| `briefing` | 期限切れ・今日・3日以内のタスク、重要タスク、今月の収支と予算残り |
-| `list_tasks` / `add_task` / `update_task` / `delete_task` | やること管理（`update_task(done=true)` で完了） |
-| `add_transaction` / `list_transactions` / `delete_transaction` | 家計簿（円・カテゴリ・メモ・日付） |
-| `set_budget` | 月の支出予算 |
+| 分野 | ツール | 内容 |
+|---|---|---|
+| 共通 | `get_today` / `briefing` | 今日の日付。ブリーフィング（今日と3日以内の予定、期限が近いタスク、要対応メール、今月の収支） |
+| 予定 | `add_event` / `list_events` / `update_event` / `delete_event` | 日付・時刻・場所。終日も可 |
+| タスク | `add_task` / `list_tasks` / `update_task` / `delete_task` | `update_task(done=true)` で完了 |
+| お金 | `add_transaction` / `list_transactions` / `delete_transaction` / `set_budget` | 円・カテゴリ・メモ・日付、月予算 |
+| メール | `save_mail` / `list_mails` / `update_mail` / `delete_mail` | 対応が必要なメールだけを保存（open / waiting / done） |
 
-Gmail は Muse や Claude がそれぞれ自分の Gmail 連携を持っているので、このサーバーには入れていません。
+**取り込み時の重複防止**：`add_event`・`add_transaction`・`save_mail` に元のアプリでの ID を `external_id` として渡すと、同じ ID は更新になり、何度取り込んでも重複しません（Google カレンダー、Money Forward、Gmail など）。
+
+Gmail をサーバーが直接読むことはしません（Google の開発者登録が必要で、テスト用の登録では7日ごとに再ログインが必要なため）。Gmail は Muse や画面の AI が読み、対応が必要なものだけを `save_mail` で保存します。
 
 ## ローカルで動かす
 
