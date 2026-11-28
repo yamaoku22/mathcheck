@@ -64,15 +64,29 @@ docker run -p 8000:8000 -v $PWD/data:/data \
 - `/data` は永続ボリュームにしてください（SQLite の保存先）。
 - `PUBLIC_HOST` に公開ホスト名を入れると Host ヘッダーの検証が有効になります。
 
-## Meta Muse に登録する
+## 接続のしかた（2通り）
 
-1. 上の手順で `https://<あなたのホスト>/mcp` を公開する。
-2. muse.ai/platform の Connector 申請フォームで「既存の MCP サーバー」を選び、URL と認証方式「API キー（Bearer）」とトークンを入力する。
-3. Meta の審査を通ると Muse のコネクタ一覧に出る。
+| 方式 | 使う場面 | やり方 |
+|---|---|---|
+| **OAuth（ログイン画面）** | claude.ai のコネクタ、Meta Muse など | URL `https://<host>/mcp` を登録するだけ。接続時にログイン画面が開くので、合言葉（`ASSISTANT_TOKEN`）を入れて「許可する」 |
+| **合言葉をヘッダーで送る** | Claude Code、curl など | `Authorization: Bearer <ASSISTANT_TOKEN>` |
 
-Claude（claude.ai → 設定 → コネクタ → カスタムコネクタ）や Claude Code（`claude mcp add --transport http voice-secretary https://<host>/mcp --header "Authorization: Bearer <token>"`）からも同じサーバーを使えます。
+OAuth の中身：クライアントの自動登録（Dynamic Client Registration）、PKCE、アクセストークン1時間、リフレッシュトークン90日（使うたびに入れ替え）。トークンはハッシュ化して SQLite に保存するので、再起動しても接続は切れません。
+
+### claude.ai につなぐ
+
+設定 → コネクタ → カスタムコネクタを追加 → URL に `https://<host>/mcp` → 追加 → ログイン画面で合言葉を入力。
+
+### Meta Muse に登録する
+
+1. muse.ai/platform の Connector 申請フォームで「既存の MCP サーバー」を選ぶ。
+2. URL `https://<host>/mcp`、認証方式「OAuth」を選ぶ（自動登録に対応しているので、クライアントIDの入力は不要なはず）。
+3. Meta の審査を通ると Muse のコネクタ一覧に出る。審査担当が接続テストする場合は、合言葉を伝える必要がある点に注意。
+
+Claude Code（`claude mcp add --transport http voice-secretary https://<host>/mcp --header "Authorization: Bearer <token>"`）からも同じサーバーを使えます。
 
 ## 注意
 
 - 個人用の単一ユーザー設計です。トークンを知っている人は誰でもデータを読み書きできます。
-- Muse の Connector Platform は 2026年9月に始まったばかりで、要件（OAuth 必須かどうか等）が変わる可能性があります。審査で OAuth を求められたら、`MCPServer(auth_server_provider=...)` で OAuth を追加します。
+- Muse の Connector Platform は 2026年9月に始まったばかりで、要件が変わる可能性があります。
+- 合言葉を変えると（`fly secrets set`）、ヘッダー方式の接続はやり直しになります。OAuth で接続済みのアプリはそのまま使えます。

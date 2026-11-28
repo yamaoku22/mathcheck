@@ -8,17 +8,19 @@ Run locally:
     ASSISTANT_TOKEN=change-me python server.py          # http://127.0.0.1:8000/mcp
 
 Environment:
-    ASSISTANT_TOKEN   Required. Clients send it as "Authorization: Bearer <token>".
+    ASSISTANT_TOKEN   Required. The owner's password on the OAuth login page, and also
+                      accepted directly as "Authorization: Bearer <token>".
     ASSISTANT_DB      SQLite file path (default: ./assistant.db).
     ASSISTANT_TZ      IANA time zone used for "today" (default: Asia/Tokyo).
     PUBLIC_HOST       Public hostname when deployed (e.g. assistant.example.com);
-                      enables the Host header check for that name.
+                      enables the Host header check and the OAuth issuer URL.
+                      On Fly.io it defaults to <FLY_APP_NAME>.fly.dev.
+    PUBLIC_URL        Override the issuer base URL (local testing only).
     HOST / PORT       Bind address (default 127.0.0.1:8000).
 """
 
 from __future__ import annotations
 
-import hmac
 import os
 import re
 import sqlite3
@@ -29,6 +31,11 @@ from datetime import date, datetime, timedelta
 from typing import Literal
 from zoneinfo import ZoneInfo
 
+from starlette.requests import Request
+from starlette.responses import PlainTextResponse
+
+from auth import SingleUserOAuthProvider
+from mcp.server.auth.settings import AuthSettings, ClientRegistrationOptions, RevocationOptions
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
@@ -36,6 +43,16 @@ from mcp.types import ToolAnnotations
 
 DB_PATH = os.environ.get("ASSISTANT_DB", os.path.join(os.path.dirname(__file__), "assistant.db"))
 TZ = ZoneInfo(os.environ.get("ASSISTANT_TZ", "Asia/Tokyo"))
+PORT = int(os.environ.get("PORT", "8000"))
+PUBLIC_HOST = os.environ.get("PUBLIC_HOST", "").strip() or (
+    os.environ["FLY_APP_NAME"] + ".fly.dev" if os.environ.get("FLY_APP_NAME") else "")
+BASE_URL = (os.environ.get("PUBLIC_URL", "").strip().rstrip("/")
+            or (f"https://{PUBLIC_HOST}" if PUBLIC_HOST else f"http://127.0.0.1:{PORT}"))
+TOKEN = os.environ.get("ASSISTANT_TOKEN", "")
+if len(TOKEN) < 16:
+    raise SystemExit("Set ASSISTANT_TOKEN to a random secret of at least 16 characters.")
+
+oauth = SingleUserOAuthProvider(DB_PATH, TOKEN, BASE_URL)
 
 Priority = Literal["high", "normal", "low"]
 TxType = Literal["expense", "income"]
@@ -119,6 +136,14 @@ def month_summary(conn: sqlite3.Connection, month: str) -> dict:
 
 
 mcp = MCPServer(
+    auth_server_provider=oauth,
+    auth=AuthSettings(
+        issuer_url=BASE_URL,
+        resource_server_url=BASE_URL + "/mcp",
+        validate_token_resource=False,
+        client_registration_options=ClientRegistrationOptions(enabled=True),
+        revocation_options=RevocationOptions(enabled=True),
+    ),
     name="voice-secretary",
     title="Voice Secretary",
     description="Personal to-do list and household budget (家計簿) you can manage by voice.",
@@ -274,45 +299,28 @@ def set_budget(amount: int) -> dict:
     return {"budget": amt or None}
 
 
-class BearerAuth:
-    """Rejects HTTP requests that lack 'Authorization: Bearer <ASSISTANT_TOKEN>'."""
+@mcp.custom_route("/healthz", methods=["GET"])
+async def healthz(request: Request) -> PlainTextResponse:
+    return PlainTextResponse("ok")
 
-    def __init__(self, app, token: str):
-        self.app, self.token = app, token.encode()
 
-    async def __call__(self, scope, receive, send):
-        if scope["type"] == "http" and scope.get("path") != "/healthz":
-            auth = dict(scope.get("headers") or []).get(b"authorization", b"")
-            if not (auth.startswith(b"Bearer ") and hmac.compare_digest(auth[7:].strip(), self.token)):
-                await send({"type": "http.response.start", "status": 401,
-                            "headers": [(b"content-type", b"application/json"), (b"www-authenticate", b"Bearer")]})
-                await send({"type": "http.response.body", "body": b'{"error":"unauthorized"}'})
-                return
-        if scope["type"] == "http" and scope.get("path") == "/healthz":
-            await send({"type": "http.response.start", "status": 200, "headers": [(b"content-type", b"text/plain")]})
-            await send({"type": "http.response.body", "body": b"ok"})
-            return
-        await self.app(scope, receive, send)
+@mcp.custom_route("/login", methods=["GET", "POST"])
+async def login(request: Request):
+    return await oauth.login(request)
 
 
 def build_app():
-    token = os.environ.get("ASSISTANT_TOKEN", "")
-    if len(token) < 16:
-        raise SystemExit("Set ASSISTANT_TOKEN to a random secret of at least 16 characters.")
-    public = os.environ.get("PUBLIC_HOST", "").strip()
-    if not public and os.environ.get("FLY_APP_NAME"):  # set automatically on Fly.io
-        public = os.environ["FLY_APP_NAME"] + ".fly.dev"
-    host = os.environ.get("HOST", "127.0.0.1")
     security = None
-    if public:
+    if PUBLIC_HOST:
         security = TransportSecuritySettings(enable_dns_rebinding_protection=True,
-                                             allowed_hosts=[public, f"{public}:*"],
-                                             allowed_origins=[f"https://{public}"])
-    app = mcp.streamable_http_app(stateless_http=True, json_response=True, transport_security=security, host=host)
-    return BearerAuth(app, token)
+                                             allowed_hosts=[PUBLIC_HOST, f"{PUBLIC_HOST}:*"],
+                                             allowed_origins=[f"https://{PUBLIC_HOST}"])
+    return mcp.streamable_http_app(stateless_http=True, json_response=True, transport_security=security,
+                                   host=os.environ.get("HOST", "127.0.0.1"))
 
 
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run(build_app(), host=os.environ.get("HOST", "127.0.0.1"), port=int(os.environ.get("PORT", "8000")))
+    uvicorn.run(build_app(), host=os.environ.get("HOST", "127.0.0.1"), port=PORT, proxy_headers=True,
+                forwarded_allow_ips="*")
