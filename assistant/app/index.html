@@ -199,6 +199,18 @@ nav.tabs .badge[data-n]::after{content:attr(data-n);position:absolute;top:-4px;r
 .vs-cal-pad{min-height:58px}
 .vs-cal.compact .vs-cal-d,.vs-cal.compact .vs-cal-pad{min-height:44px}
 #calDay{margin-top:10px}
+.card > h2{cursor:pointer}
+.fullbg{position:fixed;inset:0;z-index:29;background:rgba(0,4,8,.7)}
+.card.full{position:fixed;z-index:30;top:calc(var(--sat) + 8px);bottom:calc(var(--sab) + 8px);left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));
+  overflow:auto;-webkit-overflow-scrolling:touch;background:#07121a;padding:16px;box-shadow:0 0 0 1px var(--edge-hi),0 20px 60px rgba(0,0,0,.7)}
+.card.full h2{position:sticky;top:-16px;background:#07121a;margin:-16px -16px 10px;padding:16px 16px 10px;z-index:1;font-size:14px}
+.card.full .fullx{margin-left:8px}
+.card.full .vs-cal-d,.card.full .vs-cal-pad{min-height:74px}
+.card.full .vs-cal-d .out,.card.full .vs-cal-d .inc{font-size:12px}
+.card.full .vs-donut{width:190px;height:190px}
+.card.full .vs-pf{grid-template-columns:1fr;justify-items:center}
+.card.full .vs-legend{width:100%}
+body.noscroll{overflow:hidden}
 </style>
 </head>
 <body>
@@ -412,7 +424,7 @@ function renderAssets() {
     h("div", { class: "nwsub" }, h("span", {}, "資産", h("b", {}, yen(a.assets))), h("span", {}, "負債", h("b", {}, yen(a.liabilities)))));
   C.portfolio($("#pf"), a.accounts);
   $("#range").replaceChildren(...RANGES.map(([d, l]) => h("button", { type: "button", "aria-pressed": String(S.range === d), on: { click: () => { S.range = d; renderAssets(); } } }, l)));
-  C.trend($("#trend"), C.series(a.history, a.net_worth, S.range, td), { label: "総資産の推移" });
+  C.trend($("#trend"), C.series(a.history, a.net_worth, S.range, td), { label: "総資産の推移", height: $("#trend").closest(".card").classList.contains("full") ? 300 : 180 });
   const groups = {};
   for (const x of a.accounts) (groups[x.kind] = groups[x.kind] || []).push(x);
   const kids = [];
@@ -541,6 +553,23 @@ function editAccount(x) {
 }
 $("#addAcct").addEventListener("click", () => editAccount(null));
 addEventListener("resize", () => { if (S.tab === "money") renderMoney(); });
+/* ---------- tap a card title to see it full screen ---------- */
+let fullBg = null;
+function setFull(card, on) {
+  document.querySelectorAll(".card.full").forEach(c => { if (c !== card) c.classList.remove("full"); });
+  card.classList.toggle("full", on);
+  card.querySelectorAll(".fullx").forEach(b => b.remove());
+  if (on) {
+    card.querySelector("h2").append(h("button", { class: "btn ghost fullx", type: "button", "aria-label": "閉じる", on: { click: e => { e.stopPropagation(); setFull(card, false); } } }, "✕"));
+    if (!fullBg) { fullBg = h("div", { class: "fullbg", on: { click: () => { const c = document.querySelector(".card.full"); if (c) setFull(c, false); } } }); document.body.append(fullBg); }
+  } else if (fullBg) { fullBg.remove(); fullBg = null; }
+  document.body.classList.toggle("noscroll", on);
+  requestAnimationFrame(() => { if (S.tab === "money") renderMoney(); });
+}
+document.querySelectorAll(".card > h2").forEach(h2 => h2.addEventListener("click", e => {
+  if (e.target.closest("button, a, input")) return;
+  const card = h2.parentElement; setFull(card, !card.classList.contains("full"));
+}));
 /* ---------- read-aloud briefing (iPhone's own voice, free) ---------- */
 function briefingText() {
   const td = today(), d = nowTZ(), open = openTasks(), over = open.filter(t => t.due && t.due < td), dueT = open.filter(t => t.due === td);
