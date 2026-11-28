@@ -145,12 +145,52 @@ nav.tabs .badge[data-n]::after{content:attr(data-n);position:absolute;top:-4px;r
 .foot{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--faint)}
 .foot button{background:none;border:none;color:var(--faint);text-decoration:underline;font-size:12px}
 @media (prefers-reduced-motion:reduce){.refresh.spin{animation:none}}
+/* charts: categorical slots validated on the dark surface (colorblind-safe adjacent pairs, >=3:1) */
+:root{ --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b; --s6:#0aac23; --s7:#9887ef; --sx:#7c8b96;
+  --chart-line:#56dbea; --surface:#0b1820 }
+.vs-pf{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:center}
+.vs-donut{width:150px;height:150px}
+.vs-seg{stroke:var(--surface);stroke-width:2;cursor:pointer;transition:opacity .15s}
+.vs-seg.dim{opacity:.35}
+.vs-seg:focus{outline:none}
+.vs-dc1{font:500 11px var(--f-body);fill:var(--muted)}
+.vs-dc2{font:600 19px var(--f-num);fill:var(--fg)}
+.vs-legend{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.vs-legend li{display:grid;grid-template-columns:10px 1fr auto;column-gap:8px;align-items:center;font-size:12.5px}
+.vs-legend i{width:10px;height:10px;border-radius:2px}
+.vs-legend .n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vs-legend .p{font:600 13px var(--f-num);color:var(--muted)}
+.vs-legend .v{grid-column:2/4;font:600 14px var(--f-num);font-variant-numeric:tabular-nums}
+.chart{position:relative;margin-top:6px}
+.vs-grid line{stroke:rgba(86,219,234,.09)} .vs-grid text,.vs-xl{font:500 10.5px var(--f-mono);fill:var(--muted)}
+.vs-cross line{stroke:rgba(217,231,239,.35);stroke-dasharray:3 3}
+.vs-barfill{fill:rgba(86,219,234,.38)} .vs-bar.cur .vs-barfill{fill:var(--chart-line)}
+.vs-bar:focus{outline:none} .vs-bar:hover .vs-barfill,.vs-bar:focus .vs-barfill{fill:var(--chart-line)}
+.vs-budget{stroke:var(--amber);stroke-dasharray:4 4;stroke-width:1.2} .vs-budget-l{font:600 10.5px var(--f-mono);fill:var(--amber)}
+.vs-tip{position:absolute;pointer-events:none;background:#0d1d27;border:1px solid var(--edge-hi);border-radius:3px;padding:6px 9px;font-size:12px;white-space:nowrap;z-index:2;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.vs-tip-k{color:var(--muted);font-size:11px} .vs-tip-v{font:600 14px var(--f-num)}
+.nw{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.nw b{font:600 38px/1.05 var(--f-num);letter-spacing:.01em;text-shadow:0 0 16px rgba(86,219,234,.35)}
+.nw .delta{font:600 14px var(--f-num)} .delta.up{color:var(--green)} .delta.down{color:var(--red)}
+.nwsub{display:flex;gap:16px;font-size:12.5px;color:var(--muted);margin:4px 0 12px} .nwsub b{color:var(--fg);font:600 14px var(--f-num);margin-left:4px}
+.range{display:flex;gap:4px}
+.range button{background:none;border:1px solid var(--edge);border-radius:2px;padding:3px 8px;font:600 11px var(--f-hud);color:var(--muted)}
+.range button[aria-pressed="true"]{color:var(--cyan);border-color:var(--edge-hi);background:rgba(86,219,234,.1)}
+.acct{display:grid;grid-template-columns:10px 1fr auto auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid rgba(86,219,234,.08)}
+.acct:last-child{border-bottom:none}
+.acct i{width:10px;height:10px;border-radius:2px}
+.acct .main{min-width:0;cursor:pointer}
+.acct .bal{font:600 16px var(--f-num);font-variant-numeric:tabular-nums}
+.acct .bal.neg{color:var(--red)}
+.days{font:600 11px var(--f-mono)}
+@media (max-width:360px){.vs-pf{grid-template-columns:1fr;justify-items:center}}
 </style>
 </head>
 <body>
 <header>
   <div class="brand"><i id="dot"></i><span>VOICE SECRETARY</span></div>
   <div class="clock" id="clock"></div>
+  <button class="refresh" id="speak" type="button" aria-label="今日のまとめを読み上げ">🔊</button>
   <button class="refresh" id="refresh" type="button" aria-label="更新">⟳</button>
 </header>
 
@@ -165,7 +205,11 @@ nav.tabs .badge[data-n]::after{content:attr(data-n);position:absolute;top:-4px;r
   <section class="view" data-v="schedule" hidden><div class="card"><h2>SCHEDULE<span class="jp">予定（30日）</span></h2><div id="events"></div></div></section>
   <section class="view" data-v="tasks" hidden><div class="card"><h2>TASKS<span class="jp">やること</span></h2><div id="tasks"></div></div></section>
   <section class="view" data-v="money" hidden>
-    <div class="card"><h2>MONEY<span class="jp">お金</span><span class="r"><span class="mnav"><button class="btn ghost" id="mPrev" aria-label="前の月">‹</button><b id="mLabel"></b><button class="btn ghost" id="mNext" aria-label="次の月">›</button></span></span></h2>
+    <div class="card"><h2>NET WORTH<span class="jp">総資産</span><span class="r"><button class="btn ghost" id="addAcct">＋口座</button></span></h2><div id="nw"></div><div id="pf"></div></div>
+    <div class="card"><h2>TREND<span class="jp">残高推移</span><span class="r"><span class="range" id="range"></span></span></h2><div class="chart" id="trend"></div></div>
+    <div class="card"><h2>ACCOUNTS<span class="jp">口座ごと</span></h2><div id="accts"></div></div>
+    <div class="card"><h2>SPENDING<span class="jp">月ごとの支出</span></h2><div class="chart" id="spend"></div></div>
+    <div class="card"><h2>MONEY<span class="jp">今月の収支</span><span class="r"><span class="mnav"><button class="btn ghost" id="mPrev" aria-label="前の月">‹</button><b id="mLabel"></b><button class="btn ghost" id="mNext" aria-label="次の月">›</button></span></span></h2>
       <div id="moneyTop"></div></div>
     <div class="card"><h2>DETAIL<span class="jp">明細</span><span class="r"><button class="btn ghost" id="budgetBtn">予算</button></span></h2><div id="money"></div></div>
   </section>
@@ -184,6 +228,7 @@ nav.tabs .badge[data-n]::after{content:attr(data-n);position:absolute;top:-4px;r
   <button role="tab" data-t="mail" aria-selected="false"><span class="badge" id="bMail"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="1"/><path d="M3 7l9 6 9-6"/></svg></span>メール</button>
 </nav>
 
+<script src="/app/charts.js"></script>
 <script>
 (() => {
 "use strict";
@@ -208,7 +253,7 @@ function nowTZ(ms = Date.now()) { const p = Object.fromEntries(tzFmt.formatToPar
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const md = s => { const d = new Date(s + "T00:00"); return isNaN(d) ? "" : `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})`; };
 
-const S = { tasks: [], events: [], mails: [], money: null, month: ymd(nowTZ()).slice(0, 7), tab: "today", loaded: false };
+const S = { tasks: [], events: [], mails: [], money: null, assets: null, trendM: [], range: 90, month: ymd(nowTZ()).slice(0, 7), tab: "today", loaded: false };
 
 /* ---------- API ---------- */
 async function call(tool, args = {}) {
@@ -224,11 +269,12 @@ async function load() {
   $("#refresh").classList.add("spin");
   loading = (async () => {
     try {
-      const [tasks, events, mails, money] = await Promise.all([
+      const soft = p => p.catch(() => null);
+      const [tasks, events, mails, money, assets, trendM] = await Promise.all([
         call("list_tasks", { include_done: true }), call("list_events", { days: 30 }), call("list_mails", { status: "all", limit: 100 }),
-        call("list_transactions", { month: S.month })]);
-      Object.assign(S, { tasks, events, mails: mails.filter(m => m.status !== "done"), money, loaded: true, at: Date.now() });
-      try { localStorage.setItem("vs-cache", JSON.stringify({ tasks, events, mails: S.mails, money, month: S.month, at: S.at })); } catch (_) {}
+        call("list_transactions", { month: S.month }), soft(call("list_accounts", { days: 3650 })), soft(call("money_trend", { months: 12 }))]);
+      Object.assign(S, { tasks, events, mails: mails.filter(m => m.status !== "done"), money, assets, trendM: trendM || [], loaded: true, at: Date.now() });
+      try { localStorage.setItem("vs-cache", JSON.stringify({ tasks, events, mails: S.mails, money, assets, trendM: S.trendM, month: S.month, at: S.at })); } catch (_) {}
       $("#dot").classList.remove("off");
     } catch (e) { $("#dot").classList.add("off"); toast(e.message || "読み込めませんでした（オフライン？）"); }
     render();
@@ -251,7 +297,12 @@ const today = () => ymd(nowTZ());
 const openTasks = () => S.tasks.filter(t => !t.done);
 function taskRow(t) {
   const td = today(), tags = [];
-  if (t.due) tags.push(h("span", { class: "tag " + (!t.done && t.due < td ? "over" : t.due === td ? "today" : "") }, t.due === td ? "今日" : md(t.due)));
+  if (t.due) {
+    tags.push(h("span", { class: "tag " + (!t.done && t.due < td ? "over" : t.due === td ? "today" : "") }, t.due === td ? "今日" : md(t.due)));
+    const left = Math.round((new Date(t.due + "T00:00") - new Date(td + "T00:00")) / 864e5);
+    if (!t.done && left > 0 && left <= 7) tags.push(h("span", { class: "tag days" + (left <= 2 ? " today" : "") }, `あと${left}日`));
+    if (!t.done && left < 0) tags.push(h("span", { class: "tag days over" }, `${-left}日超過`));
+  }
   if (t.priority === "high") tags.push(h("span", { class: "tag hi" }, "重要"));
   const cb = h("input", { type: "checkbox", class: "chk", "aria-label": "完了" }); cb.checked = !!t.done;
   cb.addEventListener("change", () => act(() => call("update_task", { id: t.id, done: cb.checked }), cb.checked ? `完了: ${t.title}` : null,
@@ -295,7 +346,7 @@ function render() {
     tile("予定", String(evT.length), "件", next ? `${next.start || "終日"} ${next.title}` : "今日はもうありません", evT.length ? "ok" : "", "schedule"),
     tile("やること", String(open.length), "件", over.length ? `期限切れ ${over.length}` : dueT.length ? `今日まで ${dueT.length}` : "期限切れなし", over.length ? "alert" : dueT.length ? "warn" : "", "tasks"),
     tile("要対応メール", String(mOpen.length), "件", mOpen[0] ? mOpen[0].subject : "なし", mOpen.length ? "warn" : "", "mail"),
-    tile("今月の支出", cur ? yen(cur.expense) : "—", "", cur ? (cur.budget ? `予算の ${Math.round(cur.expense / cur.budget * 100)}%` : `収入 ${yen(cur.income)}`) : "", cur && cur.budget && cur.expense > cur.budget ? "alert" : "", "money"));
+    tile("今月の支出", cur ? yen(cur.expense) : "—", "", S.assets && S.assets.accounts.length ? `総資産 ${yen(S.assets.net_worth)}` : cur ? (cur.budget ? `予算の ${Math.round(cur.expense / cur.budget * 100)}%` : `収入 ${yen(cur.income)}`) : "", cur && cur.budget && cur.expense > cur.budget ? "alert" : "", "money"));
   list($("#todayEvents"), evT, eventRow, "今日の予定はありません。");
   const urgent = [...over, ...dueT, ...open.filter(t => t.priority === "high" && !(t.due && t.due <= td))];
   list($("#urgent"), urgent, taskRow, "急ぎのタスクはありません。");
@@ -309,7 +360,41 @@ function render() {
   $("#bMail").toggleAttribute("data-n", mOpen.length > 0); if (mOpen.length) $("#bMail").dataset.n = mOpen.length;
   if (S.at) { const d = nowTZ(S.at); $("#updated").textContent = `最終更新 ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
 }
+const RANGES = [[30, "1M"], [90, "3M"], [180, "6M"], [365, "1Y"], [0, "全部"]];
+function renderAssets() {
+  const C = window.VSCharts; if (!C) return;
+  const a = S.assets, td = today();
+  if (!a) { $("#nw").replaceChildren(h("div", { class: "empty" }, S.loaded ? "総資産はサーバーの更新後に使えます（fly deploy）。" : "読み込み中…")); $("#pf").replaceChildren(); $("#accts").replaceChildren(); $("#trend").replaceChildren(); return; }
+  if (!a.accounts.length) {
+    $("#nw").replaceChildren(h("div", { class: "empty" }, "口座の残高がまだありません。Muse に「Money Forward の口座残高をボイス秘書に取り込んで」と頼むか、＋口座 から追加してください。"));
+    $("#pf").replaceChildren(); $("#accts").replaceChildren(); $("#trend").replaceChildren(h("div", { class: "empty" }, "残高を記録すると推移が表示されます。")); return;
+  }
+  const s30 = C.series(a.history, a.net_worth, 30, td), base = s30.length ? s30[0].value : a.net_worth, diff = a.net_worth - base;
+  $("#nw").replaceChildren(
+    h("div", { class: "nw" }, h("b", {}, yen(a.net_worth)), diff ? h("span", { class: "delta " + (diff > 0 ? "up" : "down") }, `${diff > 0 ? "▲" : "▼"} ${yen(Math.abs(diff))}（30日）`) : null),
+    h("div", { class: "nwsub" }, h("span", {}, "資産", h("b", {}, yen(a.assets))), h("span", {}, "負債", h("b", {}, yen(a.liabilities)))));
+  C.portfolio($("#pf"), a.accounts);
+  $("#range").replaceChildren(...RANGES.map(([d, l]) => h("button", { type: "button", "aria-pressed": String(S.range === d), on: { click: () => { S.range = d; renderAssets(); } } }, l)));
+  C.trend($("#trend"), C.series(a.history, a.net_worth, S.range, td), { label: "総資産の推移" });
+  const groups = {};
+  for (const x of a.accounts) (groups[x.kind] = groups[x.kind] || []).push(x);
+  const kids = [];
+  for (const [k, list] of Object.entries(groups)) {
+    const K = C.KINDS[k] || C.KINDS.other;
+    kids.push(h("div", { class: "day" }, `${K.label}　${yen(list.reduce((s, x) => s + x.balance, 0))}`));
+    for (const x of list) {
+      const sw = h("i"); sw.style.background = K.color;
+      kids.push(h("div", { class: "acct" }, sw,
+        h("div", { class: "main", on: { click: () => editAccount(x) } }, h("div", { class: "t" }, x.name), h("div", { class: "s" }, [x.institution, x.as_of ? `${md(x.as_of)} 時点` : ""].filter(Boolean).join("・"))),
+        h("span", { class: "bal" + (x.balance < 0 ? " neg" : "") }, yen(x.balance)),
+        h("button", { class: "x", "aria-label": "削除", on: { click: () => act(() => call("delete_account", { id: x.id }), `削除: ${x.name}`) } }, "×")));
+    }
+  }
+  $("#accts").replaceChildren(...kids);
+}
 function renderMoney() {
+  renderAssets();
+  if (window.VSCharts) window.VSCharts.spending($("#spend"), S.trendM || [], S.money && S.money.budget, today().slice(0, 7));
   const [y, mo] = S.month.split("-"); $("#mLabel").textContent = `${y}.${mo}`;
   const m = S.money && S.money.month === S.month ? S.money : null;
   if (!m) { $("#moneyTop").replaceChildren(h("div", { class: "empty" }, "読み込み中…")); $("#money").replaceChildren(); return; }
@@ -401,6 +486,42 @@ $("#fab").addEventListener("click", () => {
     sheet("やることを追加", [field("内容", "title", { required: true, placeholder: "レポート提出" }), field("期限（任意）", "due", { type: "date" }), h("div", { class: "f" }, h("label", {}, "優先度"), segEl, pri)],
       fd => call("add_task", { title: fd.get("title"), due: fd.get("due") || "", priority: fd.get("priority") }));
   }
+});
+const KIND_OPTS = [["bank", "銀行"], ["securities", "証券"], ["cash", "現金"], ["emoney", "電子マネー・QR"], ["point", "ポイント"], ["crypto", "暗号資産"], ["pension", "年金"], ["insurance", "保険"], ["card", "カード未払い"], ["loan", "ローン"], ["other", "その他"]];
+function editAccount(x) {
+  const hidden = h("input", { type: "hidden", name: "kind", value: x ? x.kind : "bank" });
+  const wrap = h("div", { class: "chips" }, KIND_OPTS.map(([v, l]) => h("button", { type: "button", "aria-pressed": String(hidden.value === v), on: { click: e => {
+    hidden.value = v; wrap.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b === e.currentTarget))); } } }, l)));
+  sheet(x ? "残高を更新" : "口座を追加", [field("口座名", "name", { required: true, placeholder: "千葉銀行 普通", value: x ? x.name : "" }),
+    h("div", { class: "f" }, h("label", {}, "種類"), wrap, hidden),
+    field("残高（円）カード・ローンは未払い額", "balance", { inputmode: "numeric", pattern: "[0-9]*", required: true, value: x ? String(Math.abs(x.balance)) : "" }),
+    field("金融機関（任意）", "institution", { value: x && x.institution ? x.institution : "" }), field("時点", "as_of", { type: "date", value: today() })],
+    fd => call("set_account_balance", { name: fd.get("name"), kind: fd.get("kind"), balance: Number(String(fd.get("balance")).replace(/[^0-9]/g, "")) || 0,
+      institution: fd.get("institution"), as_of: fd.get("as_of"), external_id: x && x.external_id ? x.external_id : "" }));
+}
+$("#addAcct").addEventListener("click", () => editAccount(null));
+addEventListener("resize", () => { if (S.tab === "money") renderMoney(); });
+/* ---------- read-aloud briefing (iPhone's own voice, free) ---------- */
+function briefingText() {
+  const td = today(), d = nowTZ(), open = openTasks(), over = open.filter(t => t.due && t.due < td), dueT = open.filter(t => t.due === td);
+  const ev = S.events.filter(e => e.date === td), mOpen = S.mails.filter(m => m.status === "open"), parts = [`${d.getMonth() + 1}月${d.getDate()}日、${WD[d.getDay()]}曜日です。`];
+  parts.push(ev.length ? `今日の予定は${ev.length}件。` + ev.slice(0, 4).map(e => `${e.start ? e.start.replace(":", "時").replace(/時00$/, "時") + "から" : ""}${e.title}`).join("、") + "。" : "今日の予定はありません。");
+  if (over.length) parts.push(`期限切れのやることが${over.length}件あります。${over[0].title}。`);
+  if (dueT.length) parts.push(`今日までのやることは${dueT.length}件。${dueT.slice(0, 3).map(t => t.title).join("、")}。`);
+  if (!over.length && !dueT.length) parts.push(`やることは${open.length}件で、今日が期限のものはありません。`);
+  if (mOpen.length) parts.push(`対応が必要なメールが${mOpen.length}件。${mOpen[0].subject}。`);
+  const m = S.money; if (m && m.month === td.slice(0, 7)) parts.push(`今月の支出は${Math.round(m.expense).toLocaleString("ja-JP")}円${m.budget ? `で、予算の${Math.round(m.expense / m.budget * 100)}パーセントです` : "です"}。`);
+  if (S.assets && S.assets.accounts.length) parts.push(`総資産は${Math.round(S.assets.net_worth).toLocaleString("ja-JP")}円です。`);
+  return parts.join("");
+}
+$("#speak").addEventListener("click", () => {
+  const synth = window.speechSynthesis; if (!synth) { toast("この端末では読み上げを使えません"); return; }
+  if (synth.speaking) { synth.cancel(); return; }
+  const u = new SpeechSynthesisUtterance(briefingText());
+  const vs = synth.getVoices().filter(v => /^ja/i.test(v.lang));
+  const v = vs.sort((a, b) => (/(kyoko|o-ren|otoya|hattori|enhanced|premium|siri)/i.test(b.name) ? 1 : 0) - (/(kyoko|o-ren|otoya|hattori|enhanced|premium|siri)/i.test(a.name) ? 1 : 0))[0];
+  if (v) u.voice = v; u.lang = "ja-JP"; u.rate = 1.05;
+  synth.speak(u);
 });
 $("#budgetBtn").addEventListener("click", () => sheet("月の予算", [field("予算（円・0で解除）", "amount", { inputmode: "numeric", pattern: "[0-9]*", required: true, value: S.money && S.money.budget ? String(S.money.budget) : "" })],
   fd => call("set_budget", { amount: Number(String(fd.get("amount")).replace(/[^0-9]/g, "")) || 0 })));

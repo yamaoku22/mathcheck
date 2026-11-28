@@ -18,7 +18,8 @@
 | 共通 | `get_today` / `briefing` | 今日の日付。ブリーフィング（今日と3日以内の予定、期限が近いタスク、要対応メール、今月の収支） |
 | 予定 | `add_event` / `list_events` / `update_event` / `delete_event` | 日付・時刻・場所。終日も可 |
 | タスク | `add_task` / `list_tasks` / `update_task` / `delete_task` | `update_task(done=true)` で完了 |
-| お金 | `add_transaction` / `list_transactions` / `delete_transaction` / `set_budget` | 円・カテゴリ・メモ・日付、月予算 |
+| お金 | `add_transaction` / `list_transactions` / `delete_transaction` / `set_budget` / `money_trend` | 円・カテゴリ・メモ・日付、月予算、月ごとの推移 |
+| 総資産 | `set_account_balance` / `list_accounts` / `delete_account` | 口座ごとの残高（銀行・証券・現金・電子マネー・ポイント・暗号資産・カード未払い・ローン）、純資産、残高推移 |
 | メール | `save_mail` / `list_mails` / `update_mail` / `delete_mail` | 対応が必要なメールだけを保存（open / waiting / done） |
 
 **取り込み時の重複防止**：`add_event`・`add_transaction`・`save_mail` に元のアプリでの ID を `external_id` として渡すと、同じ ID は更新になり、何度取り込んでも重複しません（Google カレンダー、Money Forward、Gmail など）。

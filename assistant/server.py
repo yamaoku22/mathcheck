@@ -61,6 +61,11 @@ oauth = SingleUserOAuthProvider(DB_PATH, TOKEN, BASE_URL)
 Priority = Literal["high", "normal", "low"]
 TxType = Literal["expense", "income"]
 MailStatus = Literal["open", "waiting", "done"]
+AccountKind = Literal["bank", "securities", "cash", "emoney", "point", "crypto", "pension", "insurance", "other", "card", "loan"]
+LIABILITY_KINDS = ("card", "loan")
+KIND_LABELS = {"bank": "銀行", "securities": "証券", "cash": "現金", "emoney": "電子マネー・QR", "point": "ポイント",
+               "crypto": "暗号資産", "pension": "年金", "insurance": "保険", "other": "その他", "card": "カード（未払い）",
+               "loan": "ローン"}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS tasks (
@@ -87,6 +92,14 @@ CREATE TABLE IF NOT EXISTS mails (
   summary TEXT NOT NULL DEFAULT '', received TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'open',
   url TEXT NOT NULL DEFAULT '', external_id TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS accounts (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'bank', institution TEXT NOT NULL DEFAULT '',
+  balance INTEGER NOT NULL DEFAULT 0, as_of TEXT NOT NULL DEFAULT '', external_id TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS account_history (
+  account_id TEXT NOT NULL, date TEXT NOT NULL, balance INTEGER NOT NULL, PRIMARY KEY (account_id, date)
 );
 """
 MIGRATIONS = [("money", "external_id", "TEXT NOT NULL DEFAULT ''")]
@@ -127,6 +140,36 @@ def check_url(value: str | None) -> str:
 def event_out(r: sqlite3.Row) -> dict:
     return {"id": r["id"], "title": r["title"], "date": r["date"], "start": r["start"] or None,
             "end": r["end_time"] or None, "location": r["location"] or None, "note": r["note"] or None}
+
+
+def account_out(r: sqlite3.Row) -> dict:
+    return {"id": r["id"], "name": r["name"], "kind": r["kind"], "kind_label": KIND_LABELS.get(r["kind"], r["kind"]),
+            "institution": r["institution"] or None, "balance": r["balance"], "as_of": r["as_of"] or None,
+            "external_id": r["external_id"] or None}
+
+
+def assets_summary(conn: sqlite3.Connection, history_days: int = 180) -> dict:
+    rows = conn.execute("SELECT * FROM accounts ORDER BY kind, balance DESC").fetchall()
+    assets = sum(r["balance"] for r in rows if r["balance"] > 0)
+    liabilities = -sum(r["balance"] for r in rows if r["balance"] < 0)
+    by_kind: dict[str, dict] = {}
+    for r in rows:
+        k = by_kind.setdefault(r["kind"], {"label": KIND_LABELS.get(r["kind"], r["kind"]), "total": 0, "count": 0})
+        k["total"] += r["balance"]
+        k["count"] += 1
+    # Net worth over time: replay each account's recorded balances in date order.
+    since = (today() - timedelta(days=history_days)).isoformat()
+    hist = conn.execute("SELECT account_id, date, balance FROM account_history ORDER BY date").fetchall()
+    current: dict[str, int] = {}
+    series: dict[str, int] = {}
+    for h in hist:
+        current[h["account_id"]] = h["balance"]
+        if h["date"] >= since:
+            series[h["date"]] = sum(current.values())
+    return {"net_worth": assets - liabilities, "assets": assets, "liabilities": liabilities,
+            "by_kind": dict(sorted(by_kind.items(), key=lambda kv: -abs(kv[1]["total"]))),
+            "accounts": [account_out(r) for r in rows],
+            "history": [{"date": d, "net_worth": v} for d, v in sorted(series.items())]}
 
 
 def mail_out(r: sqlite3.Row) -> dict:
@@ -198,7 +241,7 @@ mcp = MCPServer(
     ),
     name="voice-secretary",
     title="Voice Secretary",
-    description="The user's single home for tasks, schedule, money (家計簿) and mail that needs action.",
+    description="The user's single home for tasks, schedule, money (家計簿・総資産) and mail that needs action.",
     instructions=(
         "This server is the user's one place for tasks, calendar events, money records and emails that need action. "
         "Dates are YYYY-MM-DD and times HH:MM in the user's time zone; call get_today first when the user says "
@@ -208,7 +251,9 @@ mcp = MCPServer(
         "When importing from another source (Google Calendar, Gmail, Money Forward, ...), always pass that source's "
         "own id as external_id, so importing again updates the same item instead of creating a duplicate. "
         "Save only emails that need the user to do something (reply, pay, submit, decide) with save_mail, with a one-line "
-        "summary of what is needed; mark them done with update_mail(status='done') once handled."
+        "summary of what is needed; mark them done with update_mail(status='done') once handled. "
+        "Keep account balances (bank, securities, cash, e-money, points, crypto, card debt, loans) current with "
+        "set_account_balance, passing the source app's account id as external_id; list_accounts gives net worth."
     ),
 )
 
@@ -237,6 +282,8 @@ def briefing() -> dict:
         ev = conn.execute("SELECT * FROM events WHERE date BETWEEN ? AND ? ORDER BY date, start",
                           (t.isoformat(), soon)).fetchall()
         mails = conn.execute("SELECT * FROM mails WHERE status='open' ORDER BY received DESC, created_at DESC").fetchall()
+        has_accounts = conn.execute("SELECT 1 FROM accounts LIMIT 1").fetchone()
+        net_worth = assets_summary(conn, 0)["net_worth"] if has_accounts else None
     overdue = [task_out(r) for r in rows if r["due"] and r["due"] < t.isoformat()]
     due_today = [task_out(r) for r in rows if r["due"] == t.isoformat()]
     upcoming = [task_out(r) for r in rows if r["due"] and t.isoformat() < r["due"] <= soon]
@@ -248,6 +295,7 @@ def briefing() -> dict:
             "open_tasks": len(rows), "overdue": overdue, "due_today": due_today,
             "due_within_3_days": upcoming, "high_priority_no_due": important,
             "mails_needing_action": len(mails), "mails": [mail_out(r) for r in mails[:5]],
+            "net_worth": net_worth,
             "money_this_month": s}
 
 
@@ -513,6 +561,86 @@ def delete_event(id: str) -> dict:
         return {"deleted": event_out(row)}
 
 
+# ----- assets: where the money is -----
+
+@mcp.tool(annotations=WRITE)
+def set_account_balance(name: str, balance: int, kind: AccountKind = "bank", institution: str = "", as_of: str = "",
+                        external_id: str = "") -> dict:
+    """Record the current balance of one account (bank, securities, cash, e-money, points, crypto, credit card, loan...).
+    balance: whole yen. For card (unpaid amount) and loan, pass the amount owed; it is stored as a negative number.
+    as_of: YYYY-MM-DD of the balance (default today). external_id: the account's id in the source app (e.g. Money Forward);
+    otherwise the account is matched by name. Calling again updates the balance and keeps a history for the trend."""
+    name = name.strip()
+    if not name:
+        raise ToolError("name is required")
+    bal = int(balance)
+    if kind in LIABILITY_KINDS and bal > 0:
+        bal = -bal
+    day = check_date(as_of, "as_of") or today().isoformat()
+    ext = external_id.strip()[:200]
+    with closing(db()) as conn, conn:
+        old = (conn.execute("SELECT id FROM accounts WHERE external_id=? AND external_id<>''", (ext,)).fetchone()
+               or conn.execute("SELECT id FROM accounts WHERE name=? AND (external_id='' OR ?='')", (name[:200], ext)).fetchone())
+        if old:
+            aid = old["id"]
+            conn.execute("UPDATE accounts SET name=?, kind=?, institution=COALESCE(NULLIF(?,''), institution), balance=?, as_of=?, "
+                         "external_id=COALESCE(NULLIF(?,''), external_id), updated_at=? WHERE id=?",
+                         (name[:200], kind, institution.strip()[:100], bal, day, ext, now_ms(), aid))
+        else:
+            aid = uuid.uuid4().hex[:12]
+            conn.execute("INSERT INTO accounts VALUES(?,?,?,?,?,?,?,?,?)",
+                         (aid, name[:200], kind, institution.strip()[:100], bal, day, ext, now_ms(), now_ms()))
+        conn.execute("INSERT INTO account_history VALUES(?,?,?) ON CONFLICT(account_id,date) DO UPDATE SET balance=excluded.balance",
+                     (aid, day, bal))
+        return {**account_out(conn.execute("SELECT * FROM accounts WHERE id=?", (aid,)).fetchone()), "updated": bool(old)}
+
+
+@mcp.tool(annotations=RO)
+def list_accounts(days: int = 365) -> dict:
+    """Total assets: net worth (assets minus card/loan debt), totals by kind, every account with its balance,
+    and the net-worth trend for the last `days` days (default 365)."""
+    with closing(db()) as conn:
+        return assets_summary(conn, max(1, min(3650, int(days))))
+
+
+@mcp.tool(annotations=RO)
+def money_trend(months: int = 12) -> list[dict]:
+    """Income and spending per month for the last `months` months (oldest first), with the top spending category."""
+    n = max(1, min(60, int(months)))
+    t = today()
+    y, m = t.year, t.month
+    keys = []
+    for _ in range(n):
+        keys.append(f"{y:04d}-{m:02d}")
+        m -= 1
+        if m == 0:
+            y, m = y - 1, 12
+    out = []
+    with closing(db()) as conn:
+        for k in reversed(keys):
+            rows = conn.execute("SELECT type, amount, category FROM money WHERE date LIKE ?", (k + "-%",)).fetchall()
+            cats: dict[str, int] = {}
+            for r in rows:
+                if r["type"] == "expense":
+                    cats[r["category"] or "その他"] = cats.get(r["category"] or "その他", 0) + r["amount"]
+            top = max(cats.items(), key=lambda kv: kv[1]) if cats else None
+            out.append({"month": k, "income": sum(r["amount"] for r in rows if r["type"] == "income"),
+                        "expense": sum(cats.values()), "top_category": top[0] if top else None})
+    return out
+
+
+@mcp.tool(annotations=DELETE)
+def delete_account(id: str) -> dict:
+    """Remove an account and its balance history (e.g. a closed account)."""
+    with closing(db()) as conn, conn:
+        row = conn.execute("SELECT * FROM accounts WHERE id=?", (id,)).fetchone()
+        if not row:
+            raise ToolError(f"no account with id {id!r}")
+        conn.execute("DELETE FROM accounts WHERE id=?", (id,))
+        conn.execute("DELETE FROM account_history WHERE account_id=?", (id,))
+        return {"deleted": account_out(row)}
+
+
 # ----- mail that needs action -----
 
 @mcp.tool(annotations=WRITE)
@@ -598,7 +726,7 @@ APP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app")
 API_TOOLS = {f.__name__: f for f in (
     get_today, briefing, list_tasks, add_task, update_task, delete_task, add_transaction, list_transactions,
     delete_transaction, set_budget, add_event, list_events, update_event, delete_event, save_mail, list_mails,
-    update_mail, delete_mail)}
+    update_mail, delete_mail, set_account_balance, list_accounts, delete_account, money_trend)}
 NO_STORE = {"Cache-Control": "no-store"}
 
 
@@ -648,6 +776,11 @@ async def app_sw(request: Request):
     resp = _app_file("sw.js", "text/javascript")
     resp.headers["Service-Worker-Allowed"] = "/app"
     return resp
+
+
+@mcp.custom_route("/app/charts.js", methods=["GET"])
+async def app_charts(request: Request):
+    return _app_file("charts.js", "text/javascript")
 
 
 @mcp.custom_route("/app/icon-{size:int}.png", methods=["GET"])
