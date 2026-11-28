@@ -21,6 +21,8 @@ Environment:
 
 from __future__ import annotations
 
+import asyncio
+import hmac
 import json
 import os
 import re
@@ -33,9 +35,10 @@ from typing import Literal
 from zoneinfo import ZoneInfo
 
 from starlette.requests import Request
-from starlette.responses import PlainTextResponse
+from starlette.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 
-from auth import SingleUserOAuthProvider
+from auth import (SESSION_COOKIE, SESSION_TTL, SingleUserOAuthProvider, app_login_page, check_session,
+                  create_session, end_session)
 from mcp.server.auth.settings import AuthSettings, ClientRegistrationOptions, RevocationOptions
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -528,6 +531,96 @@ async def healthz(request: Request) -> PlainTextResponse:
 @mcp.custom_route("/login", methods=["GET", "POST"])
 async def login(request: Request):
     return await oauth.login(request)
+
+
+# ----- phone app (PWA) at /app -----
+
+APP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app")
+API_TOOLS = {f.__name__: f for f in (
+    get_today, briefing, list_tasks, add_task, update_task, delete_task, add_transaction, list_transactions,
+    delete_transaction, set_budget, add_event, list_events, update_event, delete_event, save_mail, list_mails,
+    update_mail, delete_mail)}
+NO_STORE = {"Cache-Control": "no-store"}
+
+
+def _app_file(name: str, media_type: str | None = None, cache: str = "no-cache") -> Response:
+    return FileResponse(os.path.join(APP_DIR, name), media_type=media_type, headers={"Cache-Control": cache})
+
+
+@mcp.custom_route("/app", methods=["GET"])
+async def app_index(request: Request):
+    if not check_session(oauth, request):
+        return app_login_page()
+    resp = _app_file("index.html", "text/html; charset=utf-8")
+    resp.headers.update({"X-Frame-Options": "DENY", "Content-Security-Policy": "frame-ancestors 'none'",
+                         "Referrer-Policy": "no-referrer"})
+    return resp
+
+
+@mcp.custom_route("/app/login", methods=["GET", "POST"])
+async def app_login(request: Request):
+    if request.method == "GET":
+        return RedirectResponse("/app", status_code=302)
+    form = await request.form()
+    if not hmac.compare_digest(str(form.get("password", "")).strip().encode(), TOKEN.encode()):
+        await asyncio.sleep(1.0)
+        return app_login_page(error=True, status=401)
+    resp = RedirectResponse("/app", status_code=303)
+    resp.set_cookie(SESSION_COOKIE, create_session(oauth), max_age=SESSION_TTL, httponly=True,
+                    secure=BASE_URL.startswith("https://"), samesite="lax", path="/")
+    return resp
+
+
+@mcp.custom_route("/app/logout", methods=["POST"])
+async def app_logout(request: Request):
+    end_session(oauth, request)
+    resp = RedirectResponse("/app", status_code=303)
+    resp.delete_cookie(SESSION_COOKIE, path="/")
+    return resp
+
+
+@mcp.custom_route("/app/manifest.webmanifest", methods=["GET"])
+async def app_manifest(request: Request):
+    return _app_file("manifest.webmanifest", "application/manifest+json")
+
+
+@mcp.custom_route("/app/sw.js", methods=["GET"])
+async def app_sw(request: Request):
+    resp = _app_file("sw.js", "text/javascript")
+    resp.headers["Service-Worker-Allowed"] = "/app"
+    return resp
+
+
+@mcp.custom_route("/app/icon-{size:int}.png", methods=["GET"])
+async def app_icon(request: Request):
+    size = request.path_params["size"]
+    if size not in (180, 192, 512):
+        return PlainTextResponse("not found", status_code=404)
+    return _app_file(f"icon-{size}.png", "image/png", "public, max-age=604800")
+
+
+@mcp.custom_route("/api/call", methods=["POST"])
+async def api_call(request: Request):
+    # JSON body + custom header: a cross-site page cannot send this without a CORS preflight we never answer.
+    if request.headers.get("x-vs") != "1" or "application/json" not in request.headers.get("content-type", ""):
+        return JSONResponse({"error": "bad request"}, status_code=400, headers=NO_STORE)
+    if not check_session(oauth, request):
+        return JSONResponse({"error": "login required"}, status_code=401, headers=NO_STORE)
+    try:
+        body = await request.json()
+    except ValueError:
+        return JSONResponse({"error": "invalid JSON"}, status_code=400, headers=NO_STORE)
+    fn = API_TOOLS.get(str(body.get("tool", "")))
+    args = body.get("args") or {}
+    if not fn or not isinstance(args, dict):
+        return JSONResponse({"error": "unknown tool"}, status_code=400, headers=NO_STORE)
+    try:
+        result = fn(**args)
+    except ToolError as e:
+        return JSONResponse({"error": str(e)}, status_code=400, headers=NO_STORE)
+    except TypeError as e:
+        return JSONResponse({"error": f"bad arguments: {e}"}, status_code=400, headers=NO_STORE)
+    return JSONResponse({"result": result}, headers=NO_STORE)
 
 
 def build_app():

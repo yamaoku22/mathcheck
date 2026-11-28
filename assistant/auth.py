@@ -239,3 +239,50 @@ button{{width:100%;padding:11px;border:0;border-radius:6px;background:#56dbea;co
     return HTMLResponse(doc, status_code=status, headers={
         "X-Frame-Options": "DENY", "Content-Security-Policy": "frame-ancestors 'none'",
         "Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+
+
+# ----- browser sessions for the phone app (/app) -----
+SESSION_COOKIE = "vs_session"
+SESSION_TTL = 180 * 24 * 60 * 60  # 180 days
+
+
+def create_session(provider: SingleUserOAuthProvider) -> str:
+    token = secrets.token_urlsafe(32)
+    with closing(provider._db()) as conn, conn:
+        provider._sweep(conn)
+        conn.execute("INSERT INTO oauth_tokens VALUES(?,?,?,?,?)",
+                     (_h(token), "session", json.dumps({"created": time.time()}), time.time() + SESSION_TTL, "app"))
+    return token
+
+
+def check_session(provider: SingleUserOAuthProvider, request: Request) -> bool:
+    token = request.cookies.get(SESSION_COOKIE, "")
+    if not token:
+        auth = request.headers.get("authorization", "")
+        return auth.startswith("Bearer ") and hmac.compare_digest(auth[7:].strip().encode(), provider.password.encode())
+    with closing(provider._db()) as conn:
+        row = conn.execute("SELECT 1 FROM oauth_tokens WHERE hash=? AND kind='session' AND expires_at>=?",
+                           (_h(token), time.time())).fetchone()
+    return bool(row)
+
+
+def end_session(provider: SingleUserOAuthProvider, request: Request) -> None:
+    token = request.cookies.get(SESSION_COOKIE, "")
+    if token:
+        with closing(provider._db()) as conn, conn:
+            conn.execute("DELETE FROM oauth_tokens WHERE hash=? AND kind='session'", (_h(token),))
+
+
+def app_login_page(error: bool = False, status: int = 200) -> HTMLResponse:
+    err = '<p class="err">合言葉が違います。</p>' if error else ""
+    body = f"""<p class="sub">ボイス秘書アプリにログインします。サーバーの合言葉（ASSISTANT_TOKEN）を入力してください。一度ログインすると180日間そのまま使えます。</p>
+{err}
+<form method="post" action="/app/login">
+  <input type="text" name="username" value="owner" autocomplete="username" hidden>
+  <label for="pw">合言葉</label>
+  <input id="pw" name="password" type="password" autocomplete="current-password" required autofocus>
+  <button type="submit">ログイン</button>
+</form>"""
+    resp = _page("ボイス秘書", body, status)
+    resp.headers["X-Frame-Options"] = "DENY"
+    return resp

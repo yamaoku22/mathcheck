@@ -4,8 +4,9 @@
 
 | 部品 | 場所 | 役割 |
 |---|---|---|
-| 画面（claude.ai アーティファクト） | `web/voice-secretary.html` | 音声入力・読み上げ・Gmail・タスク・家計簿。claude.ai 上で動く |
-| MCP サーバー | `server.py` | タスクと家計簿を MCP で公開。Meta Muse・Claude・Cursor などから同じデータを操作できる |
+| 画面（claude.ai アーティファクト） | `web/voice-secretary.html` | PC 向け。音声入力・読み上げ・AI・Gmail |
+| スマホアプリ（PWA） | `app/` → `https://<host>/app` | iPhone のホーム画面に追加して使う。見る・タップで追加/完了/削除 |
+| MCP サーバー | `server.py`, `auth.py` | すべてのデータの保存先。Muse・Claude・画面・アプリが同じデータを使う |
 
 > 現状、画面のデータは claude.ai 側に、MCP サーバーのデータはサーバーの SQLite に保存されるため、まだ別々です。
 > 一本化するには、画面からこの MCP サーバーを呼ぶように切り替えます（サーバーを公開した後の次のステップ）。
@@ -23,6 +24,14 @@
 **取り込み時の重複防止**：`add_event`・`add_transaction`・`save_mail` に元のアプリでの ID を `external_id` として渡すと、同じ ID は更新になり、何度取り込んでも重複しません（Google カレンダー、Money Forward、Gmail など）。
 
 Gmail をサーバーが直接読むことはしません（Google の開発者登録が必要で、テスト用の登録では7日ごとに再ログインが必要なため）。Gmail は Muse や画面の AI が読み、対応が必要なものだけを `save_mail` で保存します。
+
+## スマホアプリ（iPhone）
+
+1. Safari で `https://<host>/app` を開き、合言葉でログイン（180日有効。iPhone のパスワード保存が使える）。
+2. 共有ボタン → **ホーム画面に追加**。アイコンから全画面で起動する。
+3. 話しかけて記録するのは Muse。アプリには自動で反映される（画面に戻ったとき・1分ごと・⟳ボタン）。
+
+アプリは `/api/call`（ログイン済みの Cookie が必要、JSON と `X-VS: 1` ヘッダー必須）で MCP と同じツールを呼びます。
 
 ## ローカルで動かす
 
