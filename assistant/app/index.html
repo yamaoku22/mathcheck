@@ -589,7 +589,7 @@ $("#speak").addEventListener("click", () => {
   const u = new SpeechSynthesisUtterance(briefingText());
   const vs = synth.getVoices().filter(v => /^ja/i.test(v.lang));
   const v = vs.sort((a, b) => (/(kyoko|o-ren|otoya|hattori|enhanced|premium|siri)/i.test(b.name) ? 1 : 0) - (/(kyoko|o-ren|otoya|hattori|enhanced|premium|siri)/i.test(a.name) ? 1 : 0))[0];
-  if (v) u.voice = v; u.lang = "ja-JP"; u.rate = 1.05;
+  if (v) u.voice = v; u.lang = "ja-JP"; u.rate = 1.25;
   synth.speak(u);
 });
 $("#budgetBtn").addEventListener("click", () => sheet("月の予算", [field("予算（円・0で解除）", "amount", { inputmode: "numeric", pattern: "[0-9]*", required: true, value: S.money && S.money.budget ? String(S.money.budget) : "" })],
