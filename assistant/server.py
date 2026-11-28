@@ -262,12 +262,71 @@ def list_tasks(include_done: bool = False) -> list[dict]:
     return [task_out(r) for r in rows]
 
 
+# Calendar imports by clients that only know add_task write notes like "11/29 14:00–18:00 · 住所（カレンダー名）".
+# Those are appointments, not to-dos, so they are stored as events instead.
+CAL_NOTE_RE = re.compile(r"^\s*(\d{1,2})/(\d{1,2})\s+(\d{1,2}):(\d{2})\s*[–—〜~\-]\s*(\d{1,2}):(\d{2})\s*"
+                         r"(?:·\s*(.*?))?\s*(?:（([^（）]*)）)?\s*$", re.S)
+
+
+def calendar_note_to_event(title: str, due: str, note: str) -> dict | None:
+    m = CAL_NOTE_RE.match(note or "")
+    if not m:
+        return None
+    year = (due or today().isoformat())[:4]
+    d = f"{year}-{int(m[1]):02d}-{int(m[2]):02d}"
+    try:
+        date.fromisoformat(d)
+    except ValueError:
+        return None
+    if due and due[5:] != d[5:]:
+        d = due
+    start, end = f"{int(m[3]):02d}:{m[4]}", f"{int(m[5]):02d}:{m[6]}"
+    if end <= start:
+        end = "23:59"  # e.g. 23:00–00:00
+    loc = re.sub(r"\s+", " ", re.sub(r"\s*日本\s*$", "", (m[7] or "").replace("\n", " "))).strip()
+    cal = (m[8] or "").strip()
+    return {"title": title[:200], "date": d, "start": start, "end_time": end, "location": loc[:200],
+            "note": f"カレンダー: {cal}" if cal and cal != "Untitled" else ""}
+
+
+def store_event_once(conn: sqlite3.Connection, ev: dict, external_id: str) -> sqlite3.Row:
+    """Insert an event unless the same one (same external_id, or same title/date/start) is already there."""
+    row = conn.execute("SELECT * FROM events WHERE (external_id=? AND external_id<>'') OR (title=? AND date=? AND start=?)",
+                       (external_id, ev["title"], ev["date"], ev["start"])).fetchone()
+    if row:
+        return row
+    eid = uuid.uuid4().hex[:12]
+    conn.execute("INSERT INTO events VALUES(?,?,?,?,?,?,?,?,?)",
+                 (eid, ev["title"], ev["date"], ev["start"], ev["end_time"], ev["location"], ev["note"], external_id, now_ms()))
+    return conn.execute("SELECT * FROM events WHERE id=?", (eid,)).fetchone()
+
+
+def migrate_calendar_tasks() -> int:
+    """Move open tasks whose note is a calendar time slot into events. Safe to run on every start."""
+    moved = 0
+    with closing(db()) as conn, conn:
+        for t in conn.execute("SELECT * FROM tasks WHERE done=0").fetchall():
+            ev = calendar_note_to_event(t["title"], t["due"], t["note"])
+            if ev:
+                store_event_once(conn, ev, "task-" + t["id"])
+                conn.execute("DELETE FROM tasks WHERE id=?", (t["id"],))
+                moved += 1
+    return moved
+
+
 @mcp.tool(annotations=WRITE)
 def add_task(title: str, due: str = "", priority: Priority = "normal", note: str = "") -> dict:
-    """Add a to-do task. due is YYYY-MM-DD (optional). Returns the new task."""
+    """Add a to-do task. due is YYYY-MM-DD (optional). Returns the new task.
+    Appointments with a fixed time belong in add_event; a task whose note is a time slot is stored as an event."""
     title = title.strip()
     if not title:
         raise ToolError("title is empty")
+    ev = calendar_note_to_event(title, check_date(due, "due"), note)
+    if ev:
+        with closing(db()) as conn, conn:
+            row = store_event_once(conn, ev, "")
+        return {**event_out(row), "stored_as": "event",
+                "message": "This has a fixed time slot, so it was saved as a calendar event. Use add_event for appointments."}
     row = {"id": uuid.uuid4().hex[:12], "title": title[:200], "due": check_date(due, "due"),
            "priority": priority if priority in PRIORITY_ORDER else "normal", "note": note.strip()[:500],
            "created_at": int(time.time() * 1000)}
@@ -677,6 +736,10 @@ class AdvertisePublicClients:
 
 if __name__ == "__main__":
     import uvicorn
+
+    n = migrate_calendar_tasks()
+    if n:
+        print(f"moved {n} calendar items from tasks to events", flush=True)
 
     uvicorn.run(build_app(), host=os.environ.get("HOST", "127.0.0.1"), port=PORT, proxy_headers=True,
                 forwarded_allow_ips="*")
