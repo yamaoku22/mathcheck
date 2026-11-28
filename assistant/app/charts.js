@@ -181,5 +181,44 @@
     return out;
   }
 
-  window.VSCharts = { portfolio, trend, spending, series, yen, yenShort, KINDS };
+  /* Money calendar: one month grid, each day shows spending (−) and income (+); deeper fill = more spent.
+     opts: {month:"YYYY-MM", items:[{date,type,amount,category,memo}], events:[{date}], today:"YYYY-MM-DD",
+            selected, onSelect(date), compact} */
+  function calendar(box, opts) {
+    const [y, m] = opts.month.split("-").map(Number), first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate();
+    const byDay = {};
+    for (const x of opts.items || []) {
+      if (!x.date || x.date.slice(0, 7) !== opts.month) continue;
+      const d = byDay[x.date] || (byDay[x.date] = { inc: 0, out: 0, n: 0 });
+      if (x.type === "income") d.inc += Number(x.amount) || 0; else d.out += Number(x.amount) || 0;
+      d.n++;
+    }
+    const evs = {};
+    for (const e of opts.events || []) if (e.date) evs[e.date] = (evs[e.date] || 0) + 1;
+    const maxOut = Math.max(1, ...Object.values(byDay).map(d => d.out));
+    const grid = H("div", "vs-cal" + (opts.compact ? " compact" : ""));
+    grid.setAttribute("role", "grid"); grid.setAttribute("aria-label", `${y}年${m}月の収支カレンダー`);
+    ["日", "月", "火", "水", "木", "金", "土"].forEach((w, i) => grid.append(H("div", "vs-cal-h" + (i === 0 ? " sun" : i === 6 ? " sat" : ""), w)));
+    for (let i = 0; i < first.getDay(); i++) grid.append(H("div", "vs-cal-pad"));
+    const fmt = n => opts.compact || n >= 1e5 ? yenShort(n) : Math.round(n).toLocaleString("ja-JP");
+    for (let d = 1; d <= days; d++) {
+      const ds = `${opts.month}-${String(d).padStart(2, "0")}`, v = byDay[ds], wd = (first.getDay() + d - 1) % 7;
+      const cell = document.createElement("button");
+      cell.type = "button";
+      cell.className = "vs-cal-d" + (ds === opts.today ? " today" : "") + (ds === opts.selected ? " sel" : "") + (ds > opts.today ? " future" : "") + (wd === 0 ? " sun" : wd === 6 ? " sat" : "");
+      if (v && v.out) cell.style.setProperty("--heat", (0.08 + 0.42 * Math.sqrt(v.out / maxOut)).toFixed(3));
+      const label = [`${m}月${d}日`, v && v.out ? `支出 ${yen(v.out)}` : "", v && v.inc ? `収入 ${yen(v.inc)}` : "", evs[ds] ? `予定 ${evs[ds]}件` : ""].filter(Boolean).join("、");
+      cell.setAttribute("aria-label", label);
+      cell.append(H("span", "dn", String(d)));
+      if (evs[ds]) cell.append(H("i", "ev"));
+      if (v && v.out) cell.append(H("span", "out", "−" + fmt(v.out)));
+      if (v && v.inc) cell.append(H("span", "inc", "+" + fmt(v.inc)));
+      cell.addEventListener("click", () => opts.onSelect && opts.onSelect(ds === opts.selected ? null : ds));
+      grid.append(cell);
+    }
+    box.replaceChildren(grid);
+    return byDay;
+  }
+
+  window.VSCharts = { portfolio, trend, spending, series, calendar, yen, yenShort, KINDS };
 })();

@@ -227,7 +227,7 @@ def month_summary(conn: sqlite3.Connection, month: str) -> dict:
     return {"month": month, "income": income, "expense": expense, "budget": budget,
             "budget_left": (budget - expense) if budget else None,
             "by_category": dict(sorted(cats.items(), key=lambda kv: -kv[1])),
-            "items": [tx_out(r) for r in rows[:100]]}
+            "items": [tx_out(r) for r in rows[:2000]]}
 
 
 mcp = MCPServer(
@@ -453,7 +453,7 @@ def add_transaction(type: TxType, amount: int, category: str = "", memo: str = "
 @mcp.tool(annotations=RO)
 def list_transactions(month: str = "") -> dict:
     """Money summary for a month (YYYY-MM, defaults to this month): income, expense, budget left,
-    spending by category, and up to 100 records."""
+    spending by category, and every record of the month (up to 2000)."""
     with closing(db()) as conn:
         return month_summary(conn, check_month(month))
 

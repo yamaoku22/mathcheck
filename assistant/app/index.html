@@ -184,6 +184,21 @@ nav.tabs .badge[data-n]::after{content:attr(data-n);position:absolute;top:-4px;r
 .acct .bal.neg{color:var(--red)}
 .days{font:600 11px var(--f-mono)}
 @media (max-width:360px){.vs-pf{grid-template-columns:1fr;justify-items:center}}
+.vs-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.vs-cal-h{text-align:center;font:600 10.5px var(--f-hud);color:var(--muted);padding:2px 0 4px}
+.vs-cal-h.sun,.vs-cal-d.sun .dn{color:#ff8f8f} .vs-cal-h.sat,.vs-cal-d.sat .dn{color:#8fb8ff}
+.vs-cal-d{position:relative;min-height:58px;padding:3px 3px 4px;border:1px solid rgba(86,219,234,.08);border-radius:3px;text-align:left;display:flex;flex-direction:column;gap:1px;
+  background:linear-gradient(0deg,rgba(86,219,234,var(--heat,0)),rgba(86,219,234,var(--heat,0))),rgba(4,10,15,.5);color:var(--fg);font:inherit;min-width:0;overflow:hidden}
+.vs-cal-d .dn{font:600 12px var(--f-num)}
+.vs-cal-d .out,.vs-cal-d .inc{font:600 10.5px/1.15 var(--f-num);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.vs-cal-d .inc{color:var(--green)}
+.vs-cal-d .ev{position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--amber)}
+.vs-cal-d.today{border-color:var(--cyan);box-shadow:inset 0 0 0 1px var(--cyan)}
+.vs-cal-d.sel{border-color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber)}
+.vs-cal-d.future .dn{opacity:.55}
+.vs-cal-pad{min-height:58px}
+.vs-cal.compact .vs-cal-d,.vs-cal.compact .vs-cal-pad{min-height:44px}
+#calDay{margin-top:10px}
 </style>
 </head>
 <body>
@@ -211,6 +226,7 @@ nav.tabs .badge[data-n]::after{content:attr(data-n);position:absolute;top:-4px;r
     <div class="card"><h2>SPENDING<span class="jp">月ごとの支出</span></h2><div class="chart" id="spend"></div></div>
     <div class="card"><h2>MONEY<span class="jp">今月の収支</span><span class="r"><span class="mnav"><button class="btn ghost" id="mPrev" aria-label="前の月">‹</button><b id="mLabel"></b><button class="btn ghost" id="mNext" aria-label="次の月">›</button></span></span></h2>
       <div id="moneyTop"></div></div>
+    <div class="card"><h2>CALENDAR<span class="jp">収支カレンダー</span></h2><div id="cal"></div><div id="calDay"></div></div>
     <div class="card"><h2>DETAIL<span class="jp">明細</span><span class="r"><button class="btn ghost" id="budgetBtn">予算</button></span></h2><div id="money"></div></div>
   </section>
   <section class="view" data-v="mail" hidden><div class="card"><h2>MAIL<span class="jp">要対応メール</span></h2><div id="mail"></div></div>
@@ -360,6 +376,27 @@ function render() {
   $("#bMail").toggleAttribute("data-n", mOpen.length > 0); if (mOpen.length) $("#bMail").dataset.n = mOpen.length;
   if (S.at) { const d = nowTZ(S.at); $("#updated").textContent = `最終更新 ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
 }
+/* ---------- money calendar ---------- */
+function txRow(x) {
+  return h("div", { class: "row" }, h("span", { class: "tm all" }, x.memo ? x.category || "" : ""),
+    h("div", { class: "main" }, h("div", { class: "t" }, x.memo || x.category || "（未分類）")),
+    h("span", { class: "amt" + (x.type === "income" ? " in" : "") }, (x.type === "income" ? "+" : "−") + yen(x.amount).replace("-", "")));
+}
+function renderCalendar(m) {
+  const C = window.VSCharts; if (!C) return;
+  if (S.calSel && S.calSel.slice(0, 7) !== S.month) S.calSel = null;
+  C.calendar($("#cal"), { month: S.month, items: m.items || [], events: S.events, today: today(), selected: S.calSel,
+    onSelect: d => { S.calSel = d; renderCalendar(m); } });
+  const box = $("#calDay");
+  if (!S.calSel) { box.replaceChildren(h("div", { class: "empty" }, "日付をタップすると、その日の明細が見られます。")); return; }
+  const items = (m.items || []).filter(x => x.date === S.calSel), ev = S.events.filter(e => e.date === S.calSel);
+  const out = items.filter(x => x.type !== "income").reduce((s, x) => s + x.amount, 0), inc = items.filter(x => x.type === "income").reduce((s, x) => s + x.amount, 0);
+  box.replaceChildren(
+    h("div", { class: "day" }, `${md(S.calSel)}　支出 ${yen(out)}${inc ? `　収入 ${yen(inc)}` : ""}`),
+    ...ev.map(e => h("div", { class: "row" }, e.start ? h("span", { class: "tm" }, e.start) : h("span", { class: "tm all" }, "終日"), h("div", { class: "main" }, h("div", { class: "t" }, e.title)), h("span"))),
+    ...(items.length ? items.map(txRow) : [h("div", { class: "empty" }, "この日の記録はありません。")]),
+    h("div", { class: "acts" }, h("button", { class: "btn", on: { click: () => addMoney(S.calSel) } }, "＋この日に記録")));
+}
 const RANGES = [[30, "1M"], [90, "3M"], [180, "6M"], [365, "1Y"], [0, "全部"]];
 function renderAssets() {
   const C = window.VSCharts; if (!C) return;
@@ -407,7 +444,8 @@ function renderMoney() {
   const cats = Object.entries(m.by_category || {}); const max = cats.length ? cats[0][1] : 1;
   for (const [c, v] of cats.slice(0, 6)) top.push(h("div", { class: "cat" }, h("span", { class: "n" }, c), h("div", { class: "bar" }, h("i", { style: `width:${v / max * 100}%` })), h("span", { class: "v" }, yen(v))));
   $("#moneyTop").replaceChildren(...top);
-  list($("#money"), m.items || [], x => h("div", { class: "row" },
+  renderCalendar(m);
+  list($("#money"), (m.items || []).slice(0, 200), x => h("div", { class: "row" },
     h("span", { class: "tm all" }, md(x.date).replace(/\(.\)/, "")),
     h("div", { class: "main" }, h("div", { class: "t" }, x.memo || x.category), x.memo ? h("div", { class: "s" }, x.category) : null),
     h("div", { style: "display:flex;gap:12px;align-items:center" }, h("span", { class: "amt" + (x.type === "income" ? " in" : "") }, (x.type === "income" ? "+" : "−") + yen(x.amount).replace("-", "")),
@@ -470,14 +508,8 @@ function chips(name, list) {
 const EXP = ["食費", "交通", "日用品", "交際", "趣味", "学業", "サブスク", "その他"], INC = ["給料", "お小遣い", "その他"];
 $("#fab").addEventListener("click", () => {
   const td = today();
-  if (S.tab === "money") {
-    const [segEl, typeIn] = seg("type", [["expense", "支出"], ["income", "収入"]], "expense");
-    const cat = chips("category", EXP);
-    segEl.addEventListener("change", () => { cat.fill(typeIn.value === "income" ? INC : EXP); cat.hidden.value = ""; });
-    sheet("お金を記録", [h("div", { class: "f" }, segEl, typeIn), field("金額（円）", "amount", { inputmode: "numeric", pattern: "[0-9]*", required: true, placeholder: "980" }),
-      ...cat.el, field("メモ", "memo", { placeholder: "ランチ" }), field("日付", "date", { type: "date", value: td })],
-      fd => call("add_transaction", { type: fd.get("type"), amount: Number(String(fd.get("amount")).replace(/[^0-9]/g, "")), category: fd.get("category"), memo: fd.get("memo"), date: fd.get("date") }));
-  } else if (S.tab === "schedule") {
+  if (S.tab === "money") { addMoney(td); return; }
+  if (S.tab === "schedule") {
     sheet("予定を追加", [field("タイトル", "title", { required: true, placeholder: "ゼミ" }), field("日付", "date", { type: "date", value: td, required: true }),
       h("div", { class: "two" }, field("開始", "start", { type: "time" }), field("終了", "end", { type: "time" })), field("場所", "location", { placeholder: "5号館" })],
       fd => call("add_event", { title: fd.get("title"), date: fd.get("date"), start: fd.get("start"), end: fd.get("end"), location: fd.get("location") }));
@@ -487,6 +519,14 @@ $("#fab").addEventListener("click", () => {
       fd => call("add_task", { title: fd.get("title"), due: fd.get("due") || "", priority: fd.get("priority") }));
   }
 });
+function addMoney(date) {
+  const [segEl, typeIn] = seg("type", [["expense", "支出"], ["income", "収入"]], "expense");
+  const cat = chips("category", EXP);
+  segEl.addEventListener("change", () => { cat.fill(typeIn.value === "income" ? INC : EXP); cat.hidden.value = ""; });
+  sheet("お金を記録", [h("div", { class: "f" }, segEl, typeIn), field("金額（円）", "amount", { inputmode: "numeric", pattern: "[0-9]*", required: true, placeholder: "980" }),
+    ...cat.el, field("メモ", "memo", { placeholder: "ランチ" }), field("日付", "date", { type: "date", value: date || today() })],
+    fd => call("add_transaction", { type: fd.get("type"), amount: Number(String(fd.get("amount")).replace(/[^0-9]/g, "")), category: fd.get("category"), memo: fd.get("memo"), date: fd.get("date") }));
+}
 const KIND_OPTS = [["bank", "銀行"], ["securities", "証券"], ["cash", "現金"], ["emoney", "電子マネー・QR"], ["point", "ポイント"], ["crypto", "暗号資産"], ["pension", "年金"], ["insurance", "保険"], ["card", "カード未払い"], ["loan", "ローン"], ["other", "その他"]];
 function editAccount(x) {
   const hidden = h("input", { type: "hidden", name: "kind", value: x ? x.kind : "bank" });
