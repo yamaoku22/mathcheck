@@ -221,6 +221,8 @@ nav.tabs .badge[data-n]::after{content:attr(data-n);position:absolute;top:-4px;r
 .lockform input{font:600 20px var(--f-mono);letter-spacing:.3em;text-align:center;background:rgba(2,6,10,.9);border:1px solid var(--edge);border-radius:3px;padding:12px}
 .lockicon{font-size:30px} .locktitle{font:600 15px var(--f-hud);letter-spacing:.06em}
 .linkish{background:none;border:none;color:var(--muted);font-size:12.5px;text-decoration:underline}
+.faceid{background:transparent;color:var(--cyan);border:1px solid var(--edge-hi)}
+.bioopt{display:flex;align-items:center;justify-content:center;gap:6px}
 .wx{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}
 .wx-ic{font-size:40px;line-height:1;filter:drop-shadow(0 0 10px rgba(86,219,234,.35))}
 .wx-main b{font:600 34px/1 var(--f-num);margin-right:8px}
@@ -587,7 +589,7 @@ function applyLock() {
   const locked = moneyLocked(), view = document.querySelector('.view[data-v="money"]');
   view.classList.toggle("locked", locked);
   $("#lockBtn").textContent = !getPin() ? "🔒 ロックを設定" : locked ? "🔒 表示する" : "🔓 今すぐロック";
-  $("#lockState").textContent = !getPin() ? "お金（ロックなし）" : locked ? "お金はロック中です" : "お金（表示中・5分で自動ロック）";
+  $("#lockState").textContent = !getPin() ? "お金（ロックなし）" : locked ? "お金はロック中です" : "表示中（タブを離れるとロック）";
   if (!locked) $("#lockCover").hidden = true;
   else if (!$("#lockCover").firstChild) lockForm("unlock");
 }
@@ -600,11 +602,14 @@ function lockForm(mode) {
     h("div", { class: "locktitle" }, mode === "unlock" ? "お金はロック中です" : mode === "set" ? "暗証番号を設定" : "ロックを外しますか？"),
     mode === "reset" ? h("div", { class: "s" }, "暗証番号を消してロックを外します。") : null,
     reset || pin, pin2, err, h("button", { class: "submit", type: "submit" }, mode === "unlock" ? "表示する" : mode === "set" ? "設定する" : "ロックを外す"),
+    mode === "unlock" && getBio() ? h("button", { class: "submit faceid", type: "button", on: { click: () => unlockWithFace() } }, "Face ID で表示") : null,
+    mode === "unlock" && !getBio() && bioAvailable ? h("label", { class: "s bioopt" }, h("input", { type: "checkbox", id: "bioOn" }), " 次から Face ID で開けるようにする") : null,
+    mode === "unlock" && getBio() ? h("button", { class: "linkish", type: "button", on: { click: () => { setBio(""); toast("Face ID での解除をやめました"); lockForm("unlock"); } } }, "Face ID をやめる") : null,
     mode === "unlock" ? h("button", { class: "linkish", type: "button", on: { click: () => lockForm("reset") } }, "暗証番号を忘れた") : null,
     mode !== "unlock" ? h("button", { class: "linkish", type: "button", on: { click: () => { cover.replaceChildren(); cover.hidden = !moneyLocked(); applyLock(); } } }, "やめる") : null);
   form.addEventListener("submit", async e => {
     e.preventDefault(); err.textContent = "";
-    if (mode === "reset") { if (reset.value.trim() !== "リセット") { err.textContent = "「リセット」と入力してください"; return; } setPin(""); cover.replaceChildren(); applyLock(); render(); return; }
+    if (mode === "reset") { if (reset.value.trim() !== "リセット") { err.textContent = "「リセット」と入力してください"; return; } setPin(""); setBio(""); cover.replaceChildren(); applyLock(); render(); return; }
     const v = pin.value.trim();
     if (mode === "set") {
       if (!/^\d{4,12}$/.test(v)) { err.textContent = "4〜12桁の数字にしてください"; return; }
@@ -612,19 +617,53 @@ function lockForm(mode) {
       setPin(await pinHash(v)); unlockedUntil = 0; cover.replaceChildren(); applyLock(); render(); toast("お金に暗証番号ロックをかけました"); return;
     }
     if (await pinHash(v) !== getPin()) { err.textContent = "暗証番号が違います"; pin.value = ""; return; }
+    const wantBio = form.querySelector("#bioOn") && form.querySelector("#bioOn").checked;
+    if (wantBio) { try { await bioRegister(); toast("次から Face ID で開けます"); } catch (_) { toast("Face ID の登録をやめました"); } }
     unlockedUntil = Date.now() + LOCK_IDLE_MS; cover.replaceChildren(); applyLock(); render();
   });
   cover.replaceChildren(form); cover.hidden = false;
   setTimeout(() => (reset || pin).focus(), 30);
 }
-$("#lockBtn").addEventListener("click", () => {
+/* Face ID / Touch ID through a passkey kept on this iPhone (WebAuthn, platform authenticator, user verification required).
+   It only gates what this screen shows; the PIN stays as the fallback. */
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+const rand = n => crypto.getRandomValues(new Uint8Array(n));
+const getBio = () => { try { return localStorage.getItem("vs-bio") || ""; } catch (_) { return ""; } };
+const setBio = v => { try { v ? localStorage.setItem("vs-bio", v) : localStorage.removeItem("vs-bio"); } catch (_) {} };
+let bioAvailable = false;
+if (window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable)
+  PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(ok => { bioAvailable = !!ok; applyLock(); }).catch(() => {});
+async function bioRegister() {
+  const cred = await navigator.credentials.create({ publicKey: {
+    challenge: rand(32), rp: { name: "ボイス秘書" }, user: { id: rand(16), name: "voice-secretary-lock", displayName: "ボイス秘書のお金ロック" },
+    pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+    authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" }, timeout: 60000 } });
+  setBio(b64u(cred.rawId));
+}
+async function bioUnlock() {
+  const id = getBio(); if (!id) return false;
+  const a = await navigator.credentials.get({ publicKey: { challenge: rand(32), allowCredentials: [{ type: "public-key", id: unb64u(id) }], userVerification: "required", timeout: 60000 } });
+  const flags = new Uint8Array(a.response.authenticatorData)[32];
+  return !!(flags & 0x04);        // UV bit: the person was verified (Face ID / Touch ID / passcode)
+}
+async function unlockWithFace() {
+  try { if (await bioUnlock()) { unlockedUntil = Date.now() + LOCK_IDLE_MS; $("#lockCover").replaceChildren(); applyLock(); render(); return true; } }
+  catch (e) { if (e && e.name !== "NotAllowedError") toast("Face ID を使えませんでした。暗証番号で開いてください"); }
+  return false;
+}
+$("#lockBtn").addEventListener("click", async () => {
   if (!getPin()) { document.querySelector('.view[data-v="money"]').classList.add("locked"); lockForm("set"); return; }
-  if (moneyLocked()) lockForm("unlock"); else { unlockedUntil = 0; $("#lockCover").replaceChildren(); applyLock(); render(); }
+  if (moneyLocked()) { if (getBio() && await unlockWithFace()) return; lockForm("unlock"); }
+  else { unlockedUntil = 0; $("#lockCover").replaceChildren(); applyLock(); render(); }
 });
 ["pointerdown", "keydown"].forEach(ev => addEventListener(ev, () => { if (getPin() && !moneyLocked()) unlockedUntil = Date.now() + LOCK_IDLE_MS; }, { passive: true }));
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && getPin()) { unlockedUntil = 0; $("#lockCover").replaceChildren(); applyLock(); render(); } });
 setInterval(() => { if (getPin() && Date.now() > unlockedUntil && !document.querySelector('.view[data-v="money"]').classList.contains("locked")) { $("#lockCover").replaceChildren(); applyLock(); render(); } }, 15000);
 function go(tab) {
+  if (S.tab === "money" && tab !== "money" && getPin() && !moneyLocked()) { unlockedUntil = 0; $("#lockCover").replaceChildren(); applyLock(); }
+  // Opening the money tab is a tap, so Face ID can start right away.
+  if (tab === "money" && S.tab !== "money" && moneyLocked() && getBio()) unlockWithFace();
   S.tab = tab;
   if (tab === "today") requestAnimationFrame(() => startOrb && startOrb());
   document.querySelectorAll(".view").forEach(v => v.hidden = v.dataset.v !== tab);
