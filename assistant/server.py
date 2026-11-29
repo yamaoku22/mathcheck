@@ -1135,6 +1135,13 @@ def run_chat(messages: list[dict], lang: str, money_locked: bool) -> dict:
     return {"reply": text or ("Done." if lang == "en" else "はい、やっておきました。"), "tools": used, "model": last.model}
 
 
+@mcp.custom_route("/api/features", methods=["GET"])
+async def api_features(request: Request):
+    if not check_session(oauth, request):
+        return JSONResponse({"error": "login required"}, status_code=401, headers=NO_STORE)
+    return JSONResponse({"chat": bool(os.environ.get("ANTHROPIC_API_KEY"))}, headers=NO_STORE)
+
+
 @mcp.custom_route("/api/chat", methods=["POST"])
 async def api_chat(request: Request):
     if request.headers.get("x-vs") != "1" or "application/json" not in request.headers.get("content-type", ""):

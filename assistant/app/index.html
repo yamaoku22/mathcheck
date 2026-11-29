@@ -273,9 +273,9 @@ body.noscroll{overflow:hidden}
     <button class="core" id="core" type="button" aria-label="話しかける">
       <canvas id="orb" aria-hidden="true"></canvas>
       <span class="core-status" id="coreStatus"><i></i><span>STANDBY</span></span>
-      <span class="core-hint" id="coreHint">タップして話しかける</span>
+      <span class="core-hint" id="coreHint">タップで今日のまとめ</span>
     </button>
-    <div class="card talk"><h2>TALK<span class="jp">話しかける</span></h2>
+    <div class="card talk" id="talkCard" hidden><h2>TALK<span class="jp">話しかける</span></h2>
       <div id="talkLog"></div>
       <form id="talkForm" class="talkrow">
         <button type="button" id="talkMic" class="micbtn" aria-label="声で話す" hidden><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z"/></svg></button>
@@ -939,7 +939,15 @@ function listen() {
 }
 if (SRClass) $("#talkMic").hidden = false;
 $("#talkMic").addEventListener("click", listen);
-$("#core").addEventListener("click", listen);
+// Talking needs an API key on the server; without one the orb reads the briefing and the Talk card stays hidden.
+let chatOn = false;
+fetch("/api/features", { credentials: "same-origin" }).then(r => r.ok ? r.json() : {}).then(f => {
+  chatOn = !!(f && f.chat);
+  $("#talkCard").hidden = !chatOn;
+  $("#coreHint").textContent = chatOn ? "タップして話しかける" : "タップで今日のまとめ";
+  $("#core").setAttribute("aria-label", chatOn ? "話しかける" : "今日のまとめを読み上げる");
+}).catch(() => {});
+$("#core").addEventListener("click", () => chatOn ? listen() : readBriefing());
 /* ---------- the core: dotted sphere with a rotating dial (same look as the desktop page) ---------- */
 const orbCv = $("#orb"), orbCx = orbCv.getContext("2d");
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
