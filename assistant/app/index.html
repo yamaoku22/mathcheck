@@ -199,6 +199,10 @@ nav.tabs .badge[data-n]::after{content:attr(data-n);position:absolute;top:-4px;r
 .vs-cal-pad{min-height:58px}
 .vs-cal.compact .vs-cal-d,.vs-cal.compact .vs-cal-pad{min-height:44px}
 #calDay{margin-top:10px}
+.habit{display:grid;grid-template-columns:1fr auto auto;gap:4px 14px;align-items:baseline;padding:8px 0;border-bottom:1px solid rgba(86,219,234,.08)}
+.habit .t{font-weight:500} .habit .s{grid-column:1/-1;margin-top:-4px}
+.hb b{font:600 22px var(--f-num);margin-right:3px} .hb b.hot{color:var(--amber);text-shadow:0 0 10px rgba(241,184,78,.4)} .hb small{font-size:11px;color:var(--muted)}
+.habit-btns{margin-top:10px}
 .wx{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}
 .wx-ic{font-size:40px;line-height:1;filter:drop-shadow(0 0 10px rgba(86,219,234,.35))}
 .wx-main b{font:600 34px/1 var(--f-num);margin-right:8px}
@@ -236,6 +240,8 @@ body.noscroll{overflow:hidden}
     <div class="card"><h2>TODAY<span class="jp">今日の予定</span></h2><div id="todayEvents"></div></div>
     <div class="card"><h2>URGENT<span class="jp">急ぎのタスク</span></h2><div id="urgent"></div></div>
     <div class="card"><h2>MAIL<span class="jp">要対応</span></h2><div id="todayMail"></div></div>
+    <div class="card"><h2>HABITS<span class="jp">習慣・運動</span></h2><div id="habits"></div></div>
+    <div class="card"><h2>MUSE<span class="jp">Muse へのお願い</span><span class="r"><button class="btn ghost" id="museAdd">＋伝言</button></span></h2><div id="muse"></div></div>
     <div class="muse">話しかけて記録するときは <b>Muse</b> で：「ボイス秘書に、明日10時から面接を入れて」「ランチ980円記録して」。ここにすぐ反映されます。</div>
   </section>
   <section class="view" data-v="schedule" hidden><div class="card"><h2>SCHEDULE<span class="jp">予定（30日）</span></h2><div id="events"></div></div></section>
@@ -309,6 +315,8 @@ async function load() {
       const soft = p => p.catch(() => null);
       let place = ""; try { place = localStorage.getItem("vs-place") || ""; } catch (_) {}
       soft(call("get_weather", { place, days: 3 })).then(w => { S.weather = w; renderWeather(); });
+      Promise.all([soft(call("activity_summary", { days: 60 })), soft(call("list_muse_requests", { status: "all", limit: 15 }))])
+        .then(([act, muse]) => { S.act = act; S.muse = muse; renderHabits(); renderMuse(); });
       const [tasks, events, mails, money, assets, trendM] = await Promise.all([
         call("list_tasks", { include_done: true }), call("list_events", { days: 30 }), call("list_mails", { status: "all", limit: 100 }),
         call("list_transactions", { month: S.month }), soft(call("list_accounts", { days: 3650 })), soft(call("money_trend", { months: 12 }))]);
@@ -375,6 +383,7 @@ function grouped(box, evs) {
   box.replaceChildren(...kids);
 }
 function render() {
+  renderHabits(); renderMuse();
   renderWeather();
   const td = today(), now = nowTZ(), hm = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
   const open = openTasks(), over = open.filter(t => t.due && t.due < td), dueT = open.filter(t => t.due === td);
@@ -400,6 +409,40 @@ function render() {
   $("#bMail").toggleAttribute("data-n", mOpen.length > 0); if (mOpen.length) $("#bMail").dataset.n = mOpen.length;
   if (S.at) { const d = nowTZ(S.at); $("#updated").textContent = `最終更新 ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
 }
+/* ---------- habits ---------- */
+const HABIT_DEFAULTS = ["ジム", "ランニング", "勉強", "読書"];
+function renderHabits() {
+  const box = $("#habits"), a = S.act;
+  if (!a) { box.replaceChildren(h("div", { class: "empty" }, S.loaded ? "習慣の記録はサーバーの更新後に使えます。" : "読み込み中…")); return; }
+  const kinds = a.kinds || [], names = [...new Set([...kinds.map(k => k.kind), ...HABIT_DEFAULTS])].slice(0, 6), td = today();
+  const loggedToday = new Set((a.entries || []).filter(e => e.date === td).map(e => e.kind));
+  const rows = kinds.slice(0, 5).map(k => h("div", { class: "habit" },
+    h("span", { class: "t" }, k.kind),
+    h("span", { class: "hb" }, h("b", {}, String(k.this_week)), h("small", {}, "回/今週")),
+    h("span", { class: "hb" }, h("b", { class: k.streak_days >= 3 ? "hot" : "" }, String(k.streak_days)), h("small", {}, "日連続")),
+    h("span", { class: "s" }, `最後 ${md(k.last)}`)));
+  box.replaceChildren(
+    ...(rows.length ? rows : [h("div", { class: "empty" }, "下のボタンで記録すると、今週の回数と連続日数が出ます。Muse に「ジム行った」と言っても記録できます。")]),
+    h("div", { class: "chips habit-btns" }, names.map(n => h("button", { type: "button", "aria-pressed": String(loggedToday.has(n)),
+      on: { click: () => act(() => call("log_activity", { kind: n }), `記録: ${n}`) } }, (loggedToday.has(n) ? "✓ " : "＋ ") + n)),
+      h("button", { type: "button", on: { click: () => sheet("習慣を記録", [field("種類", "kind", { required: true, placeholder: "ジム" }), field("時間（分・任意）", "minutes", { inputmode: "numeric", pattern: "[0-9]*" }), field("日付", "date", { type: "date", value: today() })],
+        fd => call("log_activity", { kind: fd.get("kind"), minutes: Number(fd.get("minutes")) || 0, date: fd.get("date") })) } }, "その他…")));
+}
+function renderMuse() {
+  const box = $("#muse"), list = S.muse;
+  if (!list) { box.replaceChildren(h("div", { class: "empty" }, S.loaded ? "Muse への伝言はサーバーの更新後に使えます。" : "読み込み中…")); return; }
+  const pending = list.filter(r => r.status === "pending"), done = list.filter(r => r.status !== "pending").slice(0, 3);
+  const row = r => h("div", { class: "row", style: "grid-template-columns:1fr auto" },
+    h("div", { class: "main" }, h("div", { class: "t" }, r.request),
+      h("div", { class: "s" }, r.status === "pending" ? `待ち（${r.created}）` : `${r.status === "done" ? "✓ 済み" : "✕ できなかった"}${r.result ? "：" + r.result : ""}`)),
+    r.status === "pending" ? h("button", { class: "x", "aria-label": "取り消し", on: { click: () => act(() => call("cancel_muse_request", { id: r.id }), "伝言を取り消しました") } }, "×") : h("span"));
+  box.replaceChildren(
+    ...(pending.length ? pending.map(row) : [h("div", { class: "empty" }, "Muse への伝言はありません。")]),
+    pending.length ? h("div", { class: "muse" }, "Muse で「ボイス秘書のお願いを処理して」と言うと実行されます。") : null,
+    ...(done.length ? [h("div", { class: "day" }, "最近の結果"), ...done.map(row)] : []));
+}
+$("#museAdd").addEventListener("click", () => sheet("Muse に伝言", [field("お願い（Muse がそのまま実行できるように）", "request", { required: true, placeholder: "Google カレンダーに今日18時からジムを入れて" })],
+  fd => call("ask_muse", { request: fd.get("request") })));
 /* ---------- weather ---------- */
 const WX_ICON = w => /雷/.test(w) ? "⛈" : /雪/.test(w) ? "❄" : /雨/.test(w) ? "☂" : /霧/.test(w) ? "🌫" : /くもり/.test(w) && !/晴/.test(w) ? "☁" : /時々くもり/.test(w) ? "⛅" : "☀";
 function renderWeather() {

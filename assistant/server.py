@@ -105,6 +105,15 @@ CREATE TABLE IF NOT EXISTS accounts (
 CREATE TABLE IF NOT EXISTS account_history (
   account_id TEXT NOT NULL, date TEXT NOT NULL, balance INTEGER NOT NULL, PRIMARY KEY (account_id, date)
 );
+CREATE TABLE IF NOT EXISTS activities (
+  id TEXT PRIMARY KEY, kind TEXT NOT NULL, date TEXT NOT NULL, minutes INTEGER NOT NULL DEFAULT 0,
+  note TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS activities_kind_date ON activities(kind, date);
+CREATE TABLE IF NOT EXISTS muse_requests (
+  id TEXT PRIMARY KEY, request TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', result TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL, done_at INTEGER
+);
 """
 MIGRATIONS = [("money", "external_id", "TEXT NOT NULL DEFAULT ''")]
 MAIL_STATUSES = ("open", "waiting", "done")
@@ -257,7 +266,11 @@ mcp = MCPServer(
         "Save only emails that need the user to do something (reply, pay, submit, decide) with save_mail, with a one-line "
         "summary of what is needed; mark them done with update_mail(status='done') once handled. "
         "Keep account balances (bank, securities, cash, e-money, points, crypto, card debt, loans) current with "
-        "set_account_balance, passing the source app's account id as external_id; list_accounts gives net worth."
+        "set_account_balance, passing the source app's account id as external_id; list_accounts gives net worth. "
+        "Habits such as the gym, running or study are logged with log_activity and summarized by activity_summary. "
+        "If you are Meta Muse (or any assistant with connectors this server lacks): when the user asks you to handle "
+        "requests from Voice Secretary, call list_muse_requests, carry each one out with your own connectors (for example "
+        "Google Calendar or a health app), then call complete_muse_request with a short result."
     ),
 )
 
@@ -288,6 +301,9 @@ def briefing() -> dict:
         mails = conn.execute("SELECT * FROM mails WHERE status='open' ORDER BY received DESC, created_at DESC").fetchall()
         has_accounts = conn.execute("SELECT 1 FROM accounts LIMIT 1").fetchone()
         net_worth = assets_summary(conn, 0)["net_worth"] if has_accounts else None
+        week_start = (t - timedelta(days=t.weekday())).isoformat()
+        week_acts = conn.execute("SELECT kind, COUNT(*) n FROM activities WHERE date>=? GROUP BY kind", (week_start,)).fetchall()
+        pending = conn.execute("SELECT COUNT(*) n FROM muse_requests WHERE status='pending'").fetchone()["n"]
     overdue = [task_out(r) for r in rows if r["due"] and r["due"] < t.isoformat()]
     due_today = [task_out(r) for r in rows if r["due"] == t.isoformat()]
     upcoming = [task_out(r) for r in rows if r["due"] and t.isoformat() < r["due"] <= soon]
@@ -300,6 +316,8 @@ def briefing() -> dict:
             "due_within_3_days": upcoming, "high_priority_no_due": important,
             "mails_needing_action": len(mails), "mails": [mail_out(r) for r in mails[:5]],
             "net_worth": net_worth,
+            "activities_this_week": {r["kind"]: r["n"] for r in week_acts},
+            "muse_requests_pending": pending,
             "money_this_month": s}
 
 
@@ -645,6 +663,129 @@ def delete_account(id: str) -> dict:
         return {"deleted": account_out(row)}
 
 
+# ----- habits: gym, running, study... -----
+
+def _streak(dates: set[str], end: date) -> int:
+    n, d = 0, end
+    if d.isoformat() not in dates:          # a streak still counts if today isn't logged yet
+        d -= timedelta(days=1)
+    while d.isoformat() in dates:
+        n += 1
+        d -= timedelta(days=1)
+    return n
+
+
+@mcp.tool(annotations=WRITE)
+def log_activity(kind: str, date: str = "", minutes: int = 0, note: str = "") -> dict:
+    """Log a habit or activity, e.g. kind 'ジム', 'ランニング', '勉強', '読書'. date YYYY-MM-DD (default today),
+    minutes optional. Returns the entry plus this week's count and the current streak for that kind."""
+    k = kind.strip()[:40]
+    if not k:
+        raise ToolError("kind is required")
+    row = {"id": uuid.uuid4().hex[:12], "kind": k, "date": check_date(date) or today().isoformat(),
+           "minutes": max(0, int(minutes or 0)), "note": note.strip()[:300], "created_at": now_ms()}
+    with closing(db()) as conn, conn:
+        conn.execute("INSERT INTO activities VALUES(:id,:kind,:date,:minutes,:note,:created_at)", row)
+    summary = activity_summary(kind=k, days=60)
+    return {**row, "this_week": summary["kinds"][0]["this_week"] if summary["kinds"] else 1,
+            "streak_days": summary["kinds"][0]["streak_days"] if summary["kinds"] else 1}
+
+
+@mcp.tool(annotations=RO)
+def activity_summary(kind: str = "", days: int = 30) -> dict:
+    """Habit summary for the last `days` days (all kinds, or one kind): count, this week's count, total minutes,
+    current streak in days, last date, and the dated entries."""
+    span = max(1, min(366, int(days)))
+    t = today()
+    since = (t - timedelta(days=span - 1)).isoformat()
+    week_start = (t - timedelta(days=t.weekday())).isoformat()
+    with closing(db()) as conn:
+        q = "SELECT * FROM activities WHERE date>=?" + (" AND kind=?" if kind.strip() else "") + " ORDER BY date DESC, created_at DESC"
+        rows = conn.execute(q, (since, kind.strip()) if kind.strip() else (since,)).fetchall()
+        all_dates: dict[str, set[str]] = {}
+        for r in conn.execute("SELECT kind, date FROM activities" + (" WHERE kind=?" if kind.strip() else ""),
+                              (kind.strip(),) if kind.strip() else ()).fetchall():
+            all_dates.setdefault(r["kind"], set()).add(r["date"])
+    kinds: dict[str, dict] = {}
+    for r in rows:
+        k = kinds.setdefault(r["kind"], {"kind": r["kind"], "count": 0, "this_week": 0, "minutes": 0, "last": r["date"]})
+        k["count"] += 1
+        k["minutes"] += r["minutes"]
+        if r["date"] >= week_start:
+            k["this_week"] += 1
+    for k in kinds.values():
+        k["streak_days"] = _streak(all_dates.get(k["kind"], set()), t)
+    return {"days": span, "week_start": week_start, "kinds": sorted(kinds.values(), key=lambda x: -x["count"]),
+            "entries": [{"id": r["id"], "kind": r["kind"], "date": r["date"], "minutes": r["minutes"] or None,
+                         "note": r["note"] or None} for r in rows[:200]]}
+
+
+@mcp.tool(annotations=DELETE)
+def delete_activity(id: str) -> dict:
+    """Delete one logged activity."""
+    with closing(db()) as conn, conn:
+        row = conn.execute("SELECT * FROM activities WHERE id=?", (id,)).fetchone()
+        if not row:
+            raise ToolError(f"no activity with id {id!r}")
+        conn.execute("DELETE FROM activities WHERE id=?", (id,))
+        return {"deleted": {"id": row["id"], "kind": row["kind"], "date": row["date"]}}
+
+
+# ----- requests handed to Meta Muse (a message board Muse reads and works through) -----
+
+def _req_out(r: sqlite3.Row) -> dict:
+    return {"id": r["id"], "request": r["request"], "status": r["status"], "result": r["result"] or None,
+            "created": datetime.fromtimestamp(r["created_at"] / 1000, TZ).strftime("%Y-%m-%d %H:%M"),
+            "done": datetime.fromtimestamp(r["done_at"] / 1000, TZ).strftime("%Y-%m-%d %H:%M") if r["done_at"] else None}
+
+
+@mcp.tool(annotations=WRITE)
+def ask_muse(request: str) -> dict:
+    """Leave a request for Meta Muse to carry out with its own connectors (e.g. 'Google カレンダーに今日18時ジムを入れて').
+    Write it as a complete instruction Muse can follow on its own. Muse picks it up the next time it checks."""
+    text = request.strip()
+    if not text:
+        raise ToolError("request is empty")
+    row = {"id": uuid.uuid4().hex[:12], "request": text[:1000], "created_at": now_ms()}
+    with closing(db()) as conn, conn:
+        conn.execute("INSERT INTO muse_requests(id,request,created_at) VALUES(:id,:request,:created_at)", row)
+        return _req_out(conn.execute("SELECT * FROM muse_requests WHERE id=?", (row["id"],)).fetchone())
+
+
+@mcp.tool(annotations=RO)
+def list_muse_requests(status: Literal["pending", "done", "failed", "all"] = "pending", limit: int = 30) -> list[dict]:
+    """Requests left for Meta Muse. Muse: work through the pending ones and report each with complete_muse_request."""
+    n = max(1, min(200, int(limit)))
+    with closing(db()) as conn:
+        if status == "all":
+            rows = conn.execute("SELECT * FROM muse_requests ORDER BY created_at DESC LIMIT ?", (n,)).fetchall()
+        else:
+            rows = conn.execute("SELECT * FROM muse_requests WHERE status=? ORDER BY created_at LIMIT ?", (status, n)).fetchall()
+    return [_req_out(r) for r in rows]
+
+
+@mcp.tool(annotations=WRITE)
+def complete_muse_request(id: str, result: str = "", status: Literal["done", "failed"] = "done") -> dict:
+    """Mark a Muse request as done (or failed) with a short result the user will see."""
+    with closing(db()) as conn, conn:
+        cur = conn.execute("UPDATE muse_requests SET status=?, result=?, done_at=? WHERE id=?",
+                           (status, result.strip()[:500], now_ms(), id))
+        if cur.rowcount == 0:
+            raise ToolError(f"no request with id {id!r}")
+        return _req_out(conn.execute("SELECT * FROM muse_requests WHERE id=?", (id,)).fetchone())
+
+
+@mcp.tool(annotations=DELETE)
+def cancel_muse_request(id: str) -> dict:
+    """Withdraw a request before Muse handles it."""
+    with closing(db()) as conn, conn:
+        row = conn.execute("SELECT * FROM muse_requests WHERE id=?", (id,)).fetchone()
+        if not row:
+            raise ToolError(f"no request with id {id!r}")
+        conn.execute("DELETE FROM muse_requests WHERE id=?", (id,))
+        return {"cancelled": _req_out(row)}
+
+
 # ----- outside information: weather and news (fetched by the server, cached briefly) -----
 
 HOME_PLACE = os.environ.get("ASSISTANT_PLACE", "東京")
@@ -831,7 +972,8 @@ APP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app")
 API_TOOLS = {f.__name__: f for f in (
     get_today, briefing, list_tasks, add_task, update_task, delete_task, add_transaction, list_transactions,
     delete_transaction, set_budget, add_event, list_events, update_event, delete_event, save_mail, list_mails,
-    update_mail, delete_mail, set_account_balance, list_accounts, delete_account, money_trend, get_weather, get_news)}
+    update_mail, delete_mail, set_account_balance, list_accounts, delete_account, money_trend, get_weather, get_news,
+    log_activity, activity_summary, delete_activity, ask_muse, list_muse_requests, complete_muse_request, cancel_muse_request)}
 NO_STORE = {"Cache-Control": "no-store"}
 
 
