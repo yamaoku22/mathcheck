@@ -205,6 +205,18 @@ nav.tabs .badge[data-n]::after{content:attr(data-n);position:absolute;top:-4px;r
 .habit-btns{margin-top:10px}
 #voiceCfg select{font-size:16px;width:100%;background:rgba(2,6,10,.9);color:var(--fg);border:1px solid var(--edge);border-radius:3px;padding:10px}
 #voiceCfg .tip{margin-top:10px;line-height:1.6}
+.talk #talkLog{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.bubble{max-width:88%;padding:8px 12px;border-radius:12px;font-size:14.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.bubble.me{align-self:flex-end;background:rgba(86,219,234,.12);border:1px solid var(--edge);border-bottom-right-radius:3px}
+.bubble.ai{align-self:flex-start;border-left:2px solid var(--cyan);border-radius:3px;padding-left:10px}
+.bubble.err{align-self:center;font-size:12.5px;color:var(--amber)}
+.bubble.pending{color:var(--muted);animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.4}}
+.talkrow{display:flex;gap:8px;align-items:center}
+.talkrow input{flex:1;min-width:0;font-size:16px;background:rgba(2,6,10,.9);border:1px solid var(--edge);border-radius:3px;padding:11px 12px}
+.micbtn{flex:none;width:46px;height:46px;border-radius:50%;border:1px solid var(--edge-hi);background:radial-gradient(circle at 50% 35%,#14404d,#061219 70%);display:grid;place-items:center}
+.micbtn svg{width:20px;height:20px;fill:var(--cyan)}
+.micbtn.on{border-color:var(--red);box-shadow:0 0 0 4px rgba(255,107,107,.18)} .micbtn.on svg{fill:var(--red)}
 /* core orb */
 .core{all:unset;box-sizing:border-box;position:relative;display:block;width:100%;height:min(46vw,230px);cursor:pointer;border:1px solid var(--edge);border-radius:3px;
   background:radial-gradient(ellipse at 50% 55%,rgba(40,140,160,.16),rgba(3,8,12,.4) 70%);overflow:hidden}
@@ -213,6 +225,7 @@ nav.tabs .badge[data-n]::after{content:attr(data-n);position:absolute;top:-4px;r
 .core::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px)}
 .core-status{position:absolute;left:12px;top:10px;font:600 10.5px var(--f-hud);letter-spacing:.2em;color:var(--fg);display:flex;align-items:center;gap:6px}
 .core-status i{width:7px;height:7px;border-radius:50%;background:var(--faint)}
+.core-status[data-s="listening"] i{background:var(--red);box-shadow:0 0 8px var(--red)}
 .core-status[data-s="thinking"] i{background:var(--amber)} .core-status[data-s="speaking"] i{background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
 .core-hint{position:absolute;right:12px;bottom:9px;font-size:11px;color:var(--muted)}
 /* money lock */
@@ -257,11 +270,20 @@ body.noscroll{overflow:hidden}
 
 <main>
   <section class="view" data-v="today">
-    <button class="core" id="core" type="button" aria-label="今日のまとめを読み上げる">
+    <button class="core" id="core" type="button" aria-label="話しかける">
       <canvas id="orb" aria-hidden="true"></canvas>
       <span class="core-status" id="coreStatus"><i></i><span>STANDBY</span></span>
-      <span class="core-hint">タップで今日のまとめ</span>
+      <span class="core-hint" id="coreHint">タップして話しかける</span>
     </button>
+    <div class="card talk"><h2>TALK<span class="jp">話しかける</span></h2>
+      <div id="talkLog"></div>
+      <form id="talkForm" class="talkrow">
+        <button type="button" id="talkMic" class="micbtn" aria-label="声で話す" hidden><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z"/></svg></button>
+        <label for="talkIn" hidden>メッセージ</label>
+        <input id="talkIn" placeholder="話しかける（キーボードのマイクでもOK）" autocomplete="off" enterkeyhint="send">
+        <button class="btn" type="submit">送信</button>
+      </form>
+    </div>
     <div class="tiles" id="tiles"></div>
     <div class="card"><h2>WEATHER<span class="jp">天気</span><span class="r"><button class="btn ghost" id="placeBtn">場所</button></span></h2><div id="weather"></div></div>
     <div class="card"><h2>TODAY<span class="jp">今日の予定</span></h2><div id="todayEvents"></div></div>
@@ -413,6 +435,7 @@ function grouped(box, evs) {
   box.replaceChildren(...kids);
 }
 function render() {
+  renderTalk(talking);
   renderVoiceCfg();
   applyLock();
   renderHabits(); renderMuse();
@@ -859,7 +882,64 @@ function renderVoiceCfg() {
 }
 if (window.speechSynthesis) { try { speechSynthesis.addEventListener("voiceschanged", renderVoiceCfg); } catch (_) {} }
 $("#speak").addEventListener("click", readBriefing);
-$("#core").addEventListener("click", readBriefing);
+/* ---------- talk: the server runs Claude with all of this app's tools ---------- */
+const SRClass = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false, talking = false;
+try { S.chat = JSON.parse(sessionStorage.getItem("vs-chat") || "[]"); } catch (_) { S.chat = []; }
+function saveChat() { try { sessionStorage.setItem("vs-chat", JSON.stringify(S.chat.slice(-20))); } catch (_) {} }
+function renderTalk(pending) {
+  const box = $("#talkLog"), items = S.chat.slice(-6);
+  const kids = items.map(m => h("div", { class: "bubble " + (m.role === "user" ? "me" : m.role === "error" ? "err" : "ai") }, m.content));
+  if (pending) kids.push(h("div", { class: "bubble ai pending" }, "…"));
+  if (!kids.length) kids.push(h("div", { class: "empty" }, "「明日10時から面接入れて」「ジム行ってきた」「今日の天気は？」「最近どう？」など、なんでも話しかけてください。"));
+  box.replaceChildren(...kids);
+}
+const isJa = t => /[\u3040-\u30ff\u4e00-\u9faf]/.test(t);
+function replySegments(text) {
+  const parts = String(text).match(/[^。．！？!?\n]+[。．！？!?]*\s*/g) || [text];
+  return parts.map(p => p.trim()).filter(Boolean).map(p => ({ text: p, lang: isJa(p) ? "ja" : "en" }));
+}
+async function talk(text) {
+  text = String(text || "").trim(); if (!text || talking) return;
+  talking = true; if (window.speechSynthesis) speechSynthesis.cancel();
+  S.chat.push({ role: "user", content: text }); saveChat(); renderTalk(true); setOrb("thinking");
+  try {
+    const r = await fetch("/api/chat", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-VS": "1" },
+      body: JSON.stringify({ messages: S.chat.filter(m => m.role !== "error").slice(-12), lang: vpref().lang, money_locked: moneyLocked() }) });
+    if (r.status === 401) { location.reload(); return; }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || `エラー (${r.status})`);
+    S.chat.push({ role: "assistant", content: j.reply }); saveChat(); renderTalk(false);
+    speakSegments(replySegments(j.reply));
+    if (j.tools && j.tools.length) load();
+  } catch (e) {
+    S.chat.push({ role: "error", content: e.message || "うまくいきませんでした" }); saveChat(); renderTalk(false); setOrb("idle");
+  } finally { talking = false; }
+}
+$("#talkForm").addEventListener("submit", e => { e.preventDefault(); const i = $("#talkIn"), v = i.value; i.value = ""; talk(v); });
+function listen() {
+  if (!SRClass) { $("#talkIn").focus(); return; }
+  if (listening) { try { rec.stop(); } catch (_) {} return; }
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  rec = new SRClass(); rec.lang = vpref().lang === "en" ? "en-US" : "ja-JP"; rec.interimResults = true; rec.continuous = false;
+  let finalText = "";
+  rec.onstart = () => { listening = true; setOrb("listening"); $("#talkMic").classList.add("on"); };
+  rec.onresult = ev => {
+    let interim = "";
+    for (let i = ev.resultIndex; i < ev.results.length; i++) { const t = ev.results[i][0].transcript; if (ev.results[i].isFinal) finalText += t; else interim += t; }
+    $("#talkIn").value = (finalText + interim).trim();
+  };
+  rec.onerror = ev => { if (ev.error === "not-allowed") toast("マイクが許可されていません。キーボードのマイクで話せます"); };
+  rec.onend = () => {
+    listening = false; $("#talkMic").classList.remove("on");
+    const t = ($("#talkIn").value || "").trim();
+    if (t) { $("#talkIn").value = ""; talk(t); } else setOrb("idle");
+  };
+  try { rec.start(); } catch (_) { listening = false; $("#talkIn").focus(); }
+}
+if (SRClass) $("#talkMic").hidden = false;
+$("#talkMic").addEventListener("click", listen);
+$("#core").addEventListener("click", listen);
 /* ---------- the core: dotted sphere with a rotating dial (same look as the desktop page) ---------- */
 const orbCv = $("#orb"), orbCx = orbCv.getContext("2d");
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -867,7 +947,7 @@ const PTS = Array.from({ length: 380 }, (_, i) => { const y = 1 - (i / 379) * 2,
 let orbState = "idle", energy = .15, spin = 0, lastT = 0, orbRunning = false;
 function setOrb(st) {
   orbState = st;
-  const el = $("#coreStatus"); el.dataset.s = st; el.lastChild.textContent = { idle: "STANDBY", thinking: "PREPARING", speaking: "SPEAKING" }[st] || "STANDBY";
+  const el = $("#coreStatus"); el.dataset.s = st; el.lastChild.textContent = { idle: "STANDBY", listening: "LISTENING", thinking: "THINKING", speaking: "SPEAKING" }[st] || "STANDBY";
   if (still) drawOrb(performance.now());
 }
 function drawOrb(t) {
@@ -875,7 +955,7 @@ function drawOrb(t) {
   if (!w || !hh) return;
   if (orbCv.width !== Math.round(w * dpr)) { orbCv.width = Math.round(w * dpr); orbCv.height = Math.round(hh * dpr); }
   const cx = orbCx; cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, w, hh);
-  energy += ({ idle: .15, thinking: .35, speaking: .7 }[orbState] - energy) * .06;
+  energy += ({ idle: .15, listening: .55, thinking: .35, speaking: .7 }[orbState] - energy) * .06;
   const dt = Math.min(50, t - lastT || 16); lastT = t;
   spin += dt * .00025 * (orbState === "thinking" ? 5 : orbState === "speaking" ? 1.6 : 1);
   const R = Math.min(w, hh) * .27, ox = w / 2, oy = hh / 2;

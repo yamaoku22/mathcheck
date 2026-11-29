@@ -22,6 +22,7 @@ Environment:
 from __future__ import annotations
 
 import asyncio
+import functools
 import hmac
 import json
 import os
@@ -1060,6 +1061,124 @@ async def api_call(request: Request):
     except TypeError as e:
         return JSONResponse({"error": f"bad arguments: {e}"}, status_code=400, headers=NO_STORE)
     return JSONResponse({"result": result}, headers=NO_STORE)
+
+
+# ----- talking to the phone app: Claude on this server, using the tools above -----
+
+CHAT_MODEL = os.environ.get("ASSISTANT_MODEL", "claude-opus-5-5")
+CHAT_TOOLS = [get_today, briefing, list_tasks, add_task, update_task, delete_task, add_transaction, list_transactions,
+              delete_transaction, set_budget, add_event, list_events, update_event, delete_event, list_mails, update_mail,
+              list_accounts, set_account_balance, money_trend, get_weather, get_news, log_activity, activity_summary,
+              delete_activity, ask_muse, list_muse_requests, cancel_muse_request]
+# Tools that reveal amounts; left out while the phone's money lock is on (recording an expense stays allowed).
+MONEY_READ_TOOLS = {briefing, list_transactions, list_accounts, set_account_balance, money_trend, delete_transaction, set_budget}
+CHAT_LIMIT_PER_HOUR = int(os.environ.get("ASSISTANT_CHAT_LIMIT", "60"))
+_chat_times: list[float] = []
+
+
+def _chat_system(lang: str, money_locked: bool) -> str:
+    now = datetime.now(TZ)
+    reply_lang = ("Reply in natural spoken English." if lang == "en"
+                  else "Reply in the language the user used (Japanese by default).")
+    lock = ("\nMoney is LOCKED on the user's screen: never say any amount, balance or total. If asked, say money is locked "
+            "and can be unlocked from the lock button. Recording a new expense is fine, but don't repeat the amount."
+            if money_locked else "")
+    return (
+        f"You are Voice Secretary, the user's personal assistant and easygoing companion, speaking through their phone. "
+        f"Now: {now.strftime('%Y-%m-%d %A %H:%M')} (Asia/Tokyo). Home area for weather: {HOME_PLACE}.\n"
+        "You manage their schedule, tasks, money, habits and emails that need action with your tools, check live weather "
+        "and news with get_weather / get_news before talking about them, and you also just chat: small talk, advice, "
+        "questions. Don't steer casual conversation back to tasks.\n"
+        "Your reply is read aloud, so: 1-3 short sentences (a little longer for news or advice), warm and natural, with "
+        "small reactions instead of report-style confirmations; no markdown, lists, emojis or URLs; amounts like "
+        "'4万5千円' in Japanese or '45,000 yen' in English.\n"
+        "Do the request with tools first, then say briefly what you did. Appointments with a time go in add_event, to-dos "
+        "in add_task, habits like the gym in log_activity (mention this week's count or streak). Things only Meta Muse can "
+        "do (Google Calendar, health apps) go to ask_muse as a complete instruction. Resolve relative dates from today. "
+        "Ask a short question only when you really can't tell what they mean. " + reply_lang + lock)
+
+
+def _as_text(fn):
+    """The tool runner sends a tool's return value as the tool_result content, which must be text:
+    return the server function's dict/list result as JSON, keeping its name, docstring and signature."""
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        try:
+            return json.dumps(fn(*args, **kwargs), ensure_ascii=False, default=str)
+        except ToolError as e:          # e.g. unknown id or bad date: let Claude read it and recover
+            return json.dumps({"error": str(e)}, ensure_ascii=False)
+    return wrapper
+
+
+def run_chat(messages: list[dict], lang: str, money_locked: bool) -> dict:
+    import anthropic
+    from anthropic import beta_tool
+
+    tools = [beta_tool(_as_text(f)) for f in CHAT_TOOLS if not (money_locked and f in MONEY_READ_TOOLS)]
+    params: dict = {"model": CHAT_MODEL, "max_tokens": 4000, "system": _chat_system(lang, money_locked),
+                    "tools": tools, "messages": messages, "output_config": {"effort": "low"}, "max_iterations": 8}
+    if CHAT_MODEL in ("claude-opus-5-5", "claude-fable-5-2", "claude-fable-5-1", "claude-opus-5"):
+        # If a safety classifier declines, the API retries on a fallback model inside the same call.
+        params.update(betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+    client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY
+    used: list[str] = []
+    last = None
+    for message in client.beta.messages.tool_runner(**params):
+        last = message
+        used += [b.name for b in message.content if b.type == "tool_use"]
+    if last is None:
+        raise RuntimeError("no response")
+    if last.stop_reason == "refusal":
+        text = "That's not something I can help with." if lang == "en" else "ごめんなさい、それにはお答えできません。"
+    else:
+        text = "".join(b.text for b in last.content if b.type == "text").strip()
+    return {"reply": text or ("Done." if lang == "en" else "はい、やっておきました。"), "tools": used, "model": last.model}
+
+
+@mcp.custom_route("/api/chat", methods=["POST"])
+async def api_chat(request: Request):
+    if request.headers.get("x-vs") != "1" or "application/json" not in request.headers.get("content-type", ""):
+        return JSONResponse({"error": "bad request"}, status_code=400, headers=NO_STORE)
+    if not check_session(oauth, request):
+        return JSONResponse({"error": "login required"}, status_code=401, headers=NO_STORE)
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        return JSONResponse({"error": "サーバーに ANTHROPIC_API_KEY が設定されていません（fly secrets set で登録してください）"},
+                            status_code=503, headers=NO_STORE)
+    now = time.time()
+    _chat_times[:] = [t for t in _chat_times if now - t < 3600]
+    if len(_chat_times) >= CHAT_LIMIT_PER_HOUR:
+        return JSONResponse({"error": "使いすぎ防止のため、1時間あたりの回数の上限に達しました。少し待ってください。"},
+                            status_code=429, headers=NO_STORE)
+    try:
+        body = await request.json()
+    except ValueError:
+        return JSONResponse({"error": "invalid JSON"}, status_code=400, headers=NO_STORE)
+    raw = body.get("messages") if isinstance(body, dict) else None
+    msgs = [{"role": m.get("role"), "content": str(m.get("content", ""))[:2000]}
+            for m in (raw or [])[-12:] if isinstance(m, dict) and m.get("role") in ("user", "assistant") and str(m.get("content", "")).strip()]
+    while msgs and msgs[0]["role"] != "user":
+        msgs.pop(0)
+    if not msgs or msgs[-1]["role"] != "user":
+        return JSONResponse({"error": "no message"}, status_code=400, headers=NO_STORE)
+    _chat_times.append(now)
+    import anthropic
+    try:
+        out = await asyncio.to_thread(run_chat, msgs, "en" if body.get("lang") == "en" else "ja", bool(body.get("money_locked")))
+    except anthropic.AuthenticationError:
+        return JSONResponse({"error": "ANTHROPIC_API_KEY が正しくありません。キーを確認して登録し直してください。"}, status_code=502, headers=NO_STORE)
+    except anthropic.PermissionDeniedError:
+        return JSONResponse({"error": "この API キーではこのモデルを使えません（請求設定やクレジット残高を確認してください）。"}, status_code=502, headers=NO_STORE)
+    except anthropic.RateLimitError:
+        return JSONResponse({"error": "Claude が混み合っています。少し待ってからもう一度どうぞ。"}, status_code=429, headers=NO_STORE)
+    except anthropic.BadRequestError as e:
+        msg = str(getattr(e, "message", e))
+        hint = "クレジット残高が足りないかもしれません（console.anthropic.com の Billing）。" if "credit" in msg.lower() else ""
+        return JSONResponse({"error": f"{hint}（{msg[:200]}）"}, status_code=502, headers=NO_STORE)
+    except anthropic.APIStatusError as e:
+        return JSONResponse({"error": f"Claude からエラーが返りました（{e.status_code}）。少し待ってもう一度どうぞ。"}, status_code=502, headers=NO_STORE)
+    except anthropic.APIConnectionError:
+        return JSONResponse({"error": "Claude に接続できませんでした。少し待ってもう一度どうぞ。"}, status_code=502, headers=NO_STORE)
+    return JSONResponse(out, headers=NO_STORE)
 
 
 def build_app():

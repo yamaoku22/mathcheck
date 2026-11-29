@@ -37,6 +37,20 @@ Gmail をサーバーが直接読むことはしません（Google の開発者�
 
 アプリは `/api/call`（ログイン済みの Cookie が必要、JSON と `X-VS: 1` ヘッダー必須）で MCP と同じツールを呼びます。
 
+## スマホアプリで話しかける（Claude を使う）
+
+アプリの「今日」タブの球体をタップするか TALK 欄に入力すると、サーバーが Claude（Messages API の Tool Runner）を呼び、このサーバーのツール（予定・タスク・お金・習慣・天気・ニュース・Muse への伝言など）を使って答えます。
+
+```bash
+fly secrets set ANTHROPIC_API_KEY=sk-ant-...          # console.anthropic.com で作ったキー
+fly secrets set ASSISTANT_MODEL=claude-haiku-5-5      # 任意。既定は claude-opus-5-5
+fly secrets set ASSISTANT_CHAT_LIMIT=60               # 任意。1時間あたりの上限回数（使いすぎ防止）
+```
+
+- 既定モデル `claude-opus-5-5`（effort low、拒否時はサーバー側フォールバック）。`claude-haiku-5-5` にすると料金は約 1/40。
+- お金ロック中は、金額を読み取るツールを渡さず、金額を言わないよう指示します。
+- `/api/chat` はログイン済みセッション + `X-VS: 1` ヘッダー必須。
+
 ## ローカルで動かす
 
 ```bash
