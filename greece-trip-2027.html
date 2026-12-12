@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2027年3月 格安ギリシャ（アテネ）旅行プラン</title>
+<style>
+:root{
+  --ink:#1b2a3a; --muted:#5d6b7a; --line:#dfe3e8; --bg:#f7f7f4; --paper:#ffffff;
+  --blue:#0e3a66; --blue2:#1f5f99; --sea:#e7f0f8; --terra:#c4583c; --terra-l:#f6e3dc;
+  --olive:#6f7d4e; --gold:#c9a24a;
+  --serif:"Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif JP",Georgia,serif;
+  --sans:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo","Noto Sans JP",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:var(--sans);color:var(--ink);background:var(--bg);line-height:1.75;font-size:15.5px;-webkit-font-smoothing:antialiased}
+a{color:var(--blue2)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+.meander{height:14px;background:
+  repeating-linear-gradient(90deg,var(--blue) 0 2px,transparent 2px 14px),
+  linear-gradient(var(--blue),var(--blue)) top/100% 2px no-repeat,
+  linear-gradient(var(--blue),var(--blue)) bottom/100% 2px no-repeat;opacity:.18}
+
+/* nav */
+nav.top{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav.top .wrap{display:flex;gap:6px;overflow-x:auto;padding:8px 20px;scrollbar-width:none}
+nav.top a{flex:0 0 auto;text-decoration:none;color:var(--blue);font-size:13px;padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;white-space:nowrap}
+nav.top a:hover{background:var(--sea)}
+nav.top .print{margin-left:auto;background:var(--terra);color:#fff;border-color:var(--terra);cursor:pointer;font:inherit;font-size:13px;padding:5px 14px;border-radius:999px}
+
+/* hero */
+header.hero{position:relative;overflow:hidden;background:linear-gradient(180deg,#fdfdfb 0%,#eef3f8 100%);border-bottom:1px solid var(--line)}
+.hero .wrap{display:grid;grid-template-columns:1.25fr .9fr;gap:28px;align-items:center;padding-top:46px;padding-bottom:40px}
+.kicker{font-size:12px;letter-spacing:.25em;color:var(--terra);font-weight:700;text-transform:uppercase}
+h1{font-family:var(--serif);font-weight:600;font-size:clamp(28px,4.6vw,46px);line-height:1.25;margin:8px 0 14px;color:var(--blue)}
+h1 small{display:block;font-size:.45em;color:var(--muted);letter-spacing:.08em;margin-top:6px;font-family:var(--sans);font-weight:500}
+.lead{color:var(--muted);margin:0 0 18px}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{font-size:12.5px;padding:4px 11px;border-radius:999px;background:#fff;border:1px solid var(--line);color:var(--ink)}
+.pill b{color:var(--blue)}
+.countdown{margin-top:18px;display:flex;gap:10px;align-items:baseline;font-size:13px;color:var(--muted)}
+.countdown strong{font-family:var(--serif);font-size:30px;color:var(--terra)}
+.hero-art{width:100%;height:auto;max-height:300px}
+
+/* sections */
+section{padding:46px 0 10px}
+.sec-head{display:flex;align-items:baseline;gap:14px;margin-bottom:20px;border-bottom:2px solid var(--blue);padding-bottom:8px}
+.sec-head .no{font-family:var(--serif);font-size:30px;color:var(--terra);line-height:1}
+h2{font-family:var(--serif);font-size:clamp(21px,2.8vw,27px);margin:0;color:var(--blue);font-weight:600}
+.sec-head p{margin:0 0 0 auto;font-size:12.5px;color:var(--muted)}
+h3{font-family:var(--serif);color:var(--blue);margin:0 0 8px;font-size:18px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:22px;box-shadow:0 1px 0 rgba(14,58,102,.04)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.note{font-size:12.5px;color:var(--muted)}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;padding:2px 8px;border-radius:4px;background:var(--sea);color:var(--blue);vertical-align:middle}
+.tag.t{background:var(--terra-l);color:var(--terra)}
+.tag.g{background:#eef1e6;color:var(--olive)}
+
+/* summary */
+.verdict{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:16px}
+.verdict .main{background:var(--blue);color:#fff;border:none}
+.verdict .main h3{color:#fff}
+.verdict .main .big{font-family:var(--serif);font-size:44px;line-height:1.1;margin:6px 0}
+.verdict .main .big span{font-size:16px}
+.verdict .main ul{margin:10px 0 0;padding-left:1.1em;font-size:14px;opacity:.92}
+.plan-card .price{font-family:var(--serif);font-size:30px;color:var(--blue)}
+.plan-card.b .price{color:var(--terra)}
+.plan-card dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:13.5px;margin:10px 0 0}
+.plan-card dt{color:var(--muted)}
+.plan-card dd{margin:0}
+
+/* plan toggle */
+.toggle{display:inline-flex;border:1px solid var(--blue);border-radius:999px;overflow:hidden;margin-bottom:16px}
+.toggle button{border:none;background:#fff;color:var(--blue);padding:7px 18px;font:inherit;font-size:13.5px;cursor:pointer}
+.toggle button.on{background:var(--blue);color:#fff}
+
+/* table */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14.5px;background:#fff;border-radius:12px;overflow:hidden}
+th,td{padding:12px 14px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{background:var(--sea);color:var(--blue);font-weight:700;font-size:13px}
+thead th.b{background:var(--terra-l);color:var(--terra)}
+tfoot td{font-weight:700;font-size:16px;background:#fbfbf9}
+tfoot td.a{color:var(--blue)} tfoot td.b{color:var(--terra)}
+td.diff{color:var(--muted);font-size:13px}
+
+/* bars */
+.bars{display:flex;flex-direction:column;gap:12px}
+.bar-row{display:grid;grid-template-columns:150px 1fr 96px;gap:10px;align-items:center;font-size:13.5px}
+.bar-track{background:#eef0f2;border-radius:6px;height:22px;position:relative;overflow:hidden}
+.bar{height:100%;border-radius:6px;background:var(--blue2);display:flex;align-items:center;justify-content:flex-end;padding-right:8px;color:#fff;font-size:11.5px;font-weight:700}
+.bar.terra{background:var(--terra)} .bar.grey{background:#9aa6b2} .bar.best{background:linear-gradient(90deg,var(--blue),var(--blue2))}
+.bar-row .v{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.stack{display:flex;height:30px;border-radius:8px;overflow:hidden;margin:8px 0 6px}
+.stack div{display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.c1{background:var(--blue)} .c2{background:var(--blue2)} .c3{background:var(--terra)} .c4{background:var(--gold)}
+
+/* calc */
+.calc{display:grid;grid-template-columns:1fr 1fr;gap:12px 24px;font-size:14px}
+.calc label{display:flex;flex-direction:column;gap:4px}
+.calc input[type=range]{width:100%;accent-color:var(--terra)}
+.calc .out{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:14px;align-items:baseline;border-top:1px dashed var(--line);padding-top:12px}
+.calc .out strong{font-family:var(--serif);font-size:32px;color:var(--terra)}
+select,input[type=number]{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff}
+
+/* timeline */
+.timeline{position:relative;margin-left:8px;padding-left:30px;border-left:2px solid var(--line)}
+.day{position:relative;margin-bottom:22px}
+.day::before{content:"";position:absolute;left:-39px;top:6px;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--blue2)}
+.day.hl::before{border-color:var(--terra);background:var(--terra)}
+.day .date{font-family:var(--serif);font-size:20px;color:var(--blue);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.day .date em{font-style:normal;font-size:13px;color:var(--muted);font-family:var(--sans)}
+.day .card{margin-top:8px;padding:16px 18px}
+.day.hl .card{border:2px solid var(--terra);background:linear-gradient(180deg,#fff, #fff8f5)}
+.slot{display:grid;grid-template-columns:62px 1fr;gap:10px;padding:6px 0;border-bottom:1px dotted var(--line);font-size:14px}
+.slot:last-child{border-bottom:none}
+.slot time{color:var(--terra);font-weight:700;font-variant-numeric:tabular-nums;font-size:13px}
+.slot .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.mini{font-size:11.5px;text-decoration:none;padding:2px 9px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--blue2);white-space:nowrap}
+.mini:hover{background:var(--sea)}
+.mini.t{color:var(--terra);border-color:#efcfc4}
+.planA-only,.planB-only{transition:opacity .2s}
+body.showA .planB-only{opacity:.32}
+body.showB .planA-only{opacity:.32}
+.who{font-size:11px;font-weight:700;padding:1px 7px;border-radius:4px;margin-right:6px}
+.who.a{background:var(--sea);color:var(--blue)} .who.b{background:var(--terra-l);color:var(--terra)}
+
+/* map */
+.map-layout{display:grid;grid-template-columns:1.5fr 1fr;gap:18px;align-items:start}
+.map-box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px}
+#map{width:100%;height:auto;display:block}
+#map .pin{cursor:pointer;transition:opacity .2s, transform .2s}
+#map .pin.dim{opacity:.18}
+#map .pin text{font-size:11px;font-family:var(--sans);fill:var(--ink);font-weight:600;paint-order:stroke;stroke:#fff;stroke-width:3px}
+#map .pin:hover circle{stroke:var(--terra);stroke-width:3}
+.day-filter{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.day-filter button{font:inherit;font-size:12.5px;padding:4px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--blue);cursor:pointer}
+.day-filter button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.spot-list{list-style:none;margin:0;padding:0;max-height:520px;overflow:auto}
+.spot-list li{padding:10px 4px;border-bottom:1px solid var(--line);font-size:13.5px}
+.spot-list li.dim{display:none}
+.spot-list b{color:var(--blue)}
+.spot-list .n{display:inline-flex;width:20px;height:20px;border-radius:50%;background:var(--blue2);color:#fff;font-size:11px;align-items:center;justify-content:center;margin-right:6px}
+.spot-list .n.t{background:var(--terra)} .spot-list .n.g{background:var(--olive)}
+
+/* booking */
+.book-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.book{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;transition:transform .15s, box-shadow .15s}
+.book:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(14,58,102,.08)}
+.book .cat{font-size:11px;color:var(--terra);font-weight:700;letter-spacing:.08em}
+.book .nm{font-weight:700;color:var(--blue)}
+.book .ds{font-size:12.5px;color:var(--muted);line-height:1.55}
+.book .go{margin-top:auto;font-size:12px;color:var(--blue2)}
+.book .go::after{content:" ↗"}
+
+/* areas */
+.area .rank{font-family:var(--serif);font-size:38px;color:var(--terra);line-height:1}
+.area ul{padding-left:1.1em;margin:8px 0;font-size:14px}
+.warn{background:#fff6f2;border:1px solid #f0cfc3;border-left:5px solid var(--terra);padding:12px 16px;border-radius:10px;font-size:14px;margin-top:14px}
+.daytrip .route{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);flex-wrap:wrap;margin:6px 0 10px}
+.daytrip .route b{color:var(--ink)}
+.daytrip .route span.arrow{color:var(--terra)}
+
+/* tips */
+.tips{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.tip{display:grid;grid-template-columns:44px 1fr;gap:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px}
+.tip .ic{width:44px;height:44px;border-radius:10px;background:var(--sea);display:flex;align-items:center;justify-content:center;font-size:22px}
+.tip.t .ic{background:var(--terra-l)}
+.tip h4{margin:0 0 4px;font-size:15px;color:var(--blue)}
+.tip p{margin:0;font-size:13.5px;color:var(--muted)}
+
+/* tools */
+.tools{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+.conv{display:flex;flex-direction:column;gap:8px;font-size:14px}
+.conv .row{display:flex;gap:8px;align-items:center}
+.conv input{width:100%}
+.conv .res{font-family:var(--serif);font-size:26px;color:var(--terra)}
+.phr{width:100%;font-size:13.5px;border-collapse:collapse}
+.phr td{padding:6px 4px;border-bottom:1px dotted var(--line);text-align:left;white-space:normal}
+.phr td:nth-child(2){color:var(--blue);font-weight:700}
+.check{list-style:none;padding:0;margin:0}
+.check li{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px dotted var(--line);font-size:14px}
+.check input{margin-top:5px;accent-color:var(--terra);width:16px;height:16px}
+.check li.done span{text-decoration:line-through;color:var(--muted)}
+.progress{height:6px;background:#eef0f2;border-radius:3px;margin:8px 0 4px;overflow:hidden}
+.progress div{height:100%;background:var(--terra);width:0;transition:width .3s}
+.weather{display:flex;gap:10px;justify-content:space-between;text-align:center;font-size:12.5px}
+.weather div{flex:1;background:var(--sea);border-radius:10px;padding:10px 4px}
+.weather b{display:block;font-family:var(--serif);font-size:20px;color:var(--blue)}
+
+footer{margin-top:50px;padding:30px 0 40px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);background:#fff}
+
+/* responsive */
+@media (max-width:900px){
+  .hero .wrap,.verdict,.map-layout,.tools{grid-template-columns:1fr}
+  .book-grid{grid-template-columns:repeat(2,1fr)}
+  .grid3{grid-template-columns:1fr}
+  .hero-art{max-height:200px}
+}
+@media (max-width:640px){
+  body{font-size:15px}
+  .grid2,.tips,.calc{grid-template-columns:1fr}
+  .book-grid{grid-template-columns:1fr 1fr}
+  .bar-row{grid-template-columns:96px 1fr 80px;font-size:12px}
+  .sec-head p{display:none}
+  th,td{padding:10px 9px;font-size:13px}
+  .verdict .main .big{font-size:36px}
+}
+
+/* print / PDF */
+@media print{
+  @page{size:A4;margin:12mm}
+  body{background:#fff;font-size:11.5pt}
+  nav.top,.toggle,.day-filter,.no-print,.calc input[type=range]{display:none!important}
+  section{padding:18px 0 4px}
+  .card,.day,.tip,.book,.area,table,.bar-row,.map-box{break-inside:avoid;page-break-inside:avoid}
+  .sec-head{break-after:avoid}
+  .map-layout,.verdict,.tools{grid-template-columns:1fr}
+  .book-grid{grid-template-columns:repeat(2,1fr)}
+  .book .go::after{content:" (" attr(href) ")";font-size:8pt;word-break:break-all;color:#777}
+  body.showA .planB-only,body.showB .planA-only{opacity:1}
+  .spot-list{max-height:none;overflow:visible}
+  .spot-list li.dim{display:block}
+  #map .pin.dim{opacity:1}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact;box-shadow:none!important}
+  .hero .wrap{padding-top:16px;padding-bottom:16px}
+}
+</style>
+</head>
+<body class="showA">
+
+<nav class="top no-print">
+  <div class="wrap">
+    <a href="#summary">結論</a><a href="#budget">予算比較</a><a href="#charts">相場グラフ</a><a href="#schedule">日程</a><a href="#map-sec">行動マップ</a><a href="#booking">予約サイト</a><a href="#areas">エリア・日帰り</a><a href="#tips">節約Tips</a><a href="#tools">便利ツール</a>
+    <button class="print" onclick="window.print()">PDF保存 / 印刷</button>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div>
+      <div class="kicker">Athens · March 2027 · Budget Guide</div>
+      <h1>白い遺跡と青い空、<br>格安で巡るアテネ5泊旅。<small>2027.3.17（水）東京発 → 3.22（月）現地発</small></h1>
+      <p class="lead">遠い島は思い切って外し、アテネ拠点＋近郊日帰りでコスパを最大化。最大の山場は<strong style="color:var(--terra)">3/21（日）国立遺跡の無料開放日</strong>。通常€30のアクロポリスがタダで見られます。</p>
+      <div class="pills">
+        <span class="pill">出発 <b>成田 / 羽田</b></span>
+        <span class="pill">現地 <b>3〜4泊</b></span>
+        <span class="pill">宿 <b>個室・バストイレ付</b></span>
+        <span class="pill">相場 <b>2026/12/12時点</b></span>
+      </div>
+      <div class="countdown">出発まであと <strong id="cd">—</strong> 日</div>
+    </div>
+    <!-- hero illustration: parthenon over sea -->
+    <svg class="hero-art" viewBox="0 0 400 260" role="img" aria-label="パルテノン神殿のイラスト">
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dbe8f4"/><stop offset="1" stop-color="#f8f4ee"/></linearGradient>
+      </defs>
+      <rect width="400" height="260" rx="18" fill="url(#sky)"/>
+      <circle cx="318" cy="70" r="30" fill="#c4583c" opacity=".85"/>
+      <path d="M0 190 Q60 150 120 168 T240 160 T400 172 V260 H0Z" fill="#c9cfc0"/>
+      <path d="M0 210 Q100 196 200 206 T400 204 V260 H0Z" fill="#1f5f99" opacity=".85"/>
+      <path d="M0 228 Q100 218 200 226 T400 224 V260 H0Z" fill="#0e3a66"/>
+      <g fill="#fff" stroke="#0e3a66" stroke-width="2">
+        <path d="M110 112 L200 82 L290 112 Z"/>
+        <rect x="104" y="112" width="192" height="10"/>
+        <rect x="100" y="164" width="200" height="8"/>
+        <rect x="94" y="172" width="212" height="7"/>
+      </g>
+      <g fill="#fff" stroke="#0e3a66" stroke-width="2">
+        <rect x="114" y="122" width="12" height="42"/><rect x="138" y="122" width="12" height="42"/>
+        <rect x="162" y="122" width="12" height="42"/><rect x="186" y="122" width="12" height="42"/>
+        <rect x="210" y="122" width="12" height="42"/><rect x="234" y="122" width="12" height="42"/>
+        <rect x="258" y="122" width="12" height="42"/><rect x="274" y="122" width="12" height="42" opacity=".0"/>
+      </g>
+      <g stroke="#0e3a66" stroke-width="1.5" fill="none" opacity=".5">
+        <path d="M40 60 q8 -6 16 0 q8 -6 16 0"/><path d="M70 40 q6 -5 12 0 q6 -5 12 0"/>
+      </g>
+    </svg>
+  </div>
+  <div class="meander"></div>
+</header>
+
+<main class="wrap">
+
+<!-- 1. SUMMARY -->
+<section id="summary">
+  <div class="sec-head"><span class="no">01</span><h2>結論：最安は「3/17発」一択</h2><p>2026年12月12日時点の相場</p></div>
+  <div class="verdict">
+    <div class="card main">
+      <h3>最安総額（プランA・現地3泊）</h3>
+      <div class="big">¥178,395<span> 〜</span></div>
+      <div style="font-size:13px;opacity:.85">博物館なしなら約 ¥174,895</div>
+      <ul>
+        <li>3/18発にするだけで航空券が約<b>9.4万円</b>高くなる</li>
+        <li>3/21の<b>無料開放日</b>で遺跡入場料€30以上が浮く</li>
+        <li>3月のホテルは<b>年間の底値圏</b>（4月以降は上昇）</li>
+      </ul>
+    </div>
+    <div class="card plan-card">
+      <span class="tag">PLAN A</span> <b>超最安・現地3泊</b>
+      <div class="price">¥178,395</div>
+      <dl>
+        <dt>航空</dt><dd>スクート TR875/50（LCC）</dd>
+        <dt>行き</dt><dd>3/17 成田19:45 → 台北・シンガポール経由 → 3/19 08:40着</dd>
+        <dt>乗継</dt><dd>シンガポール約22時間</dd>
+        <dt>荷物</dt><dd>機内持ち込みのみで最安維持</dd>
+      </dl>
+    </div>
+    <div class="card plan-card b">
+      <span class="tag t">PLAN B</span> <b>快適コスパ・現地4泊</b>
+      <div class="price">¥215,807</div>
+      <dl>
+        <dt>航空</dt><dd>カタール航空 QR813/203</dd>
+        <dt>行き</dt><dd>3/17 羽田00:25 → ドーハ経由 → 3/18 11:10着</dd>
+        <dt>乗継</dt><dd>ドーハ約24時間</dd>
+        <dt>荷物</dt><dd>受託手荷物＆機内食込み</dd>
+      </dl>
+    </div>
+  </div>
+  <p class="note" style="margin-top:10px">※プランBの羽田00:25発は「3/17（水）の深夜0時25分」＝3/16（火）の夜に空港へ向かう必要があります。乗り遅れ注意。</p>
+</section>
+
+<!-- 2. BUDGET -->
+<section id="budget">
+  <div class="sec-head"><span class="no">02</span><h2>プランA / B 予算比較（1人・個室利用）</h2><p>単位：円</p></div>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>項目</th><th>プランA（3泊）</th><th class="b">プランB（4泊）</th><th>差額</th></tr></thead>
+    <tbody>
+      <tr><td>✈️ 航空券（往復）</td><td>¥124,895</td><td>¥146,307</td><td class="diff">+¥21,412</td></tr>
+      <tr><td>🏨 個室ホテル</td><td>¥36,000<br><span class="note">3泊 × 約¥12,000</span></td><td>¥48,000<br><span class="note">4泊 × 約¥12,000</span></td><td class="diff">+¥12,000</td></tr>
+      <tr><td>🍽 食費・交通費</td><td>¥14,000</td><td>¥18,000</td><td class="diff">+¥4,000</td></tr>
+      <tr><td>🏛 アクロポリス博物館（€20目安）</td><td>¥3,500</td><td>¥3,500</td><td class="diff">±0</td></tr>
+    </tbody>
+    <tfoot><tr><td>合計</td><td class="a">約¥178,395</td><td class="b">約¥215,807</td><td class="diff">+¥37,412</td></tr></tfoot>
+  </table>
+  </div>
+
+  <div class="card" style="margin-top:18px">
+    <h3>総額の内訳</h3>
+    <div style="font-size:13px;font-weight:700;color:var(--blue)">プランA ¥178,395</div>
+    <div class="stack" aria-label="プランA内訳">
+      <div class="c1" style="width:70%">航空 70%</div><div class="c2" style="width:20.2%">宿 20%</div><div class="c3" style="width:7.8%">食/交</div><div class="c4" style="width:2%"></div>
+    </div>
+    <div style="font-size:13px;font-weight:700;color:var(--terra);margin-top:10px">プランB ¥215,807</div>
+    <div class="stack" aria-label="プランB内訳" style="width:100%">
+      <div class="c1" style="width:67.8%">航空 68%</div><div class="c2" style="width:22.2%">宿 22%</div><div class="c3" style="width:8.3%">食/交</div><div class="c4" style="width:1.7%"></div>
+    </div>
+    <div class="legend"><span><i class="c1"></i>航空券</span><span><i class="c2"></i>ホテル</span><span><i class="c3"></i>食費・交通</span><span><i class="c4"></i>博物館</span></div>
+    <p class="note" style="margin:10px 0 0">💡 総額の約7割が航空券。「日付選び」が最大の節約ポイントです。</p>
+  </div>
+
+  <div class="card no-print" style="margin-top:18px">
+    <h3>🧮 自分用シミュレーター</h3>
+    <div class="calc">
+      <label>航空券
+        <select id="cFlight">
+          <option value="124895">プランA スクート ¥124,895</option>
+          <option value="146307">プランB カタール ¥146,307</option>
+          <option value="130272">3/7発 スクート ¥130,272</option>
+          <option value="218881">3/18発 最安 ¥218,881</option>
+        </select>
+      </label>
+      <label><span>泊数：<b id="vN">3</b>泊</span><input type="range" id="cN" min="3" max="5" value="3"></label>
+      <label><span>ホテル1泊：<b id="vH">¥12,000</b></span><input type="range" id="cH" min="7000" max="20000" step="500" value="12000"></label>
+      <label><span>食費・交通 1日：<b id="vF">¥4,000</b></span><input type="range" id="cF" min="2500" max="8000" step="250" value="4000"></label>
+      <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="cM" checked> アクロポリス博物館（¥3,500）</label>
+      <div class="out"><span>合計目安</span><strong id="cOut">—</strong><span class="note" id="cNote"></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. CHARTS -->
+<section id="charts">
+  <div class="sec-head"><span class="no">03</span><h2>航空券・ホテル相場を比べる</h2><p>大人1名・エコノミー往復</p></div>
+  <div class="grid2">
+    <div class="card">
+      <h3>✈️ 日程別 航空券最安値</h3>
+      <div class="bars">
+        <div class="bar-row"><span>3/17発（スクート）<br><span class="tag">最安</span></span><div class="bar-track"><div class="bar best" style="width:57.1%">A</div></div><span class="v">¥124,895</span></div>
+        <div class="bar-row"><span>3/7発（スクート）</span><div class="bar-track"><div class="bar grey" style="width:59.5%"></div></div><span class="v">¥130,272</span></div>
+        <div class="bar-row"><span>3/17発（カタール）</span><div class="bar-track"><div class="bar terra" style="width:66.8%">B</div></div><span class="v">¥146,307</span></div>
+        <div class="bar-row"><span>3/18発（最安）</span><div class="bar-track"><div class="bar grey" style="width:100%;background:#b9c1c9">+9.4万円</div></div><span class="v">¥218,881</span></div>
+      </div>
+      <p class="note">3/7発（〜3/12現地発）は第2候補。3/7は無料開放日なので、こちらを選んでも遺跡無料は狙えます。</p>
+    </div>
+    <div class="card">
+      <h3>🏨 アテネ3つ星ホテル 1泊平均</h3>
+      <svg viewBox="0 0 360 210" width="100%" role="img" aria-label="月別ホテル平均価格">
+        <g font-family="sans-serif" font-size="11" fill="#5d6b7a">
+          <line x1="40" y1="20" x2="40" y2="170" stroke="#dfe3e8"/>
+          <line x1="40" y1="170" x2="350" y2="170" stroke="#9aa6b2"/>
+          <line x1="40" y1="120" x2="350" y2="120" stroke="#eef0f2"/><text x="8" y="124">$60</text>
+          <line x1="40" y1="70" x2="350" y2="70" stroke="#eef0f2"/><text x="2" y="74">$120</text>
+          <line x1="40" y1="20" x2="350" y2="20" stroke="#eef0f2"/><text x="2" y="24">$180</text>
+        </g>
+        <!-- scale: 150px = $180 -> 0.8333 px/$ -->
+        <rect x="70" y="107.5" width="56" height="62.5" rx="5" fill="#0e3a66"/>
+        <rect x="160" y="92.5" width="56" height="77.5" rx="5" fill="#9aa6b2"/>
+        <rect x="250" y="38.3" width="56" height="131.7" rx="5" fill="#c4583c"/>
+        <g font-family="sans-serif" font-weight="700" text-anchor="middle">
+          <text x="98" y="100" fill="#0e3a66" font-size="14">$75</text>
+          <text x="188" y="85" fill="#5d6b7a" font-size="14">$93</text>
+          <text x="278" y="31" fill="#c4583c" font-size="14">$158</text>
+          <text x="98" y="188" fill="#1b2a3a" font-size="12">3月</text>
+          <text x="188" y="188" fill="#1b2a3a" font-size="12">4月</text>
+          <text x="278" y="188" fill="#1b2a3a" font-size="12">6月</text>
+          <text x="98" y="204" fill="#0e3a66" font-size="10" font-weight="400">← 底値圏</text>
+        </g>
+      </svg>
+      <p class="note">3/18〜21は$73〜$79。6月には3月の約2.1倍に。個室を取るなら3月が最後の狙い目です。</p>
+    </div>
+  </div>
+</section>
+
+<!-- 4. SCHEDULE -->
+<section id="schedule">
+  <div class="sec-head"><span class="no">04</span><h2>日別モデルスケジュール</h2><p>各スポットのボタンでGoogleマップが開きます</p></div>
+  <div class="toggle no-print" role="group" aria-label="プラン切替">
+    <button id="tA" class="on" onclick="setPlan('A')">プランAで見る</button>
+    <button id="tB" onclick="setPlan('B')">プランBで見る</button>
+  </div>
+
+  <div class="timeline">
+    <div class="day">
+      <div class="date">3/17 <em>水曜日｜DAY 1</em> <span class="tag">出発</span></div>
+      <div class="card">
+        <div class="slot planB-only"><time>00:25</time><div><span class="who b">B</span>羽田発 カタール航空QR813 → ドーハへ<span class="note">（3/16夜に空港集合）</span></div></div>
+        <div class="slot planA-only"><time>19:45</time><div><span class="who a">A</span>成田発 スクートTR875 → 台北経由 → シンガポールへ
+          <div class="acts"><a class="mini" target="_blank" rel="noopener" href="https://www.narita-airport.jp/ja/">成田空港 公式</a><a class="mini" target="_blank" rel="noopener" href="https://www.flyscoot.com/ja">スクート Webチェックイン</a></div></div></div>
+        <div class="slot planB-only"><time>終日</time><div><span class="who b">B</span>ドーハ乗継（約24h）。市内のスーク・ワキーフ散策もOK
+          <div class="acts"><a class="mini" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Souq+Waqif+Doha">スーク・ワキーフ</a></div></div></div>
+      </div>
+    </div>
+
+    <div class="day">
+      <div class="date">3/18 <em>木曜日｜DAY 2</em></div>
+      <div class="card">
+        <div class="slot planA-only"><time>終日</time><div><span class="who a">A</span>シンガポール乗継（約22h）。マリーナベイ散策やチャンギ空港「ジュエル」で過ごす
+          <div class="acts"><a class="mini" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Jewel+Changi+Airport">ジュエル・チャンギ</a><a class="mini" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Gardens+by+the+Bay">ガーデンズ・バイ・ザ・ベイ</a></div></div></div>
+        <div class="slot planB-only"><time>11:10</time><div><span class="who b">B</span>アテネ着 → 空港バス<b>X95</b>（約€5.5）でシンタグマへ → ホテルに荷物
+          <div class="acts"><a class="mini" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=Athens+International+Airport&destination=Syntagma+Square+Athens&travelmode=transit">空港→市内 経路</a></div></div></div>
+        <div class="slot planB-only"><time>14:00</time><div><span class="who b">B</span>プラカ地区・アナフィオティカ散策（白壁の路地が島っぽい）
+          <div class="acts"><a class="mini" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Anafiotika+Athens">アナフィオティカ</a><a class="mini" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Plaka+Athens">プラカ</a></div></div></div>
+        <div class="slot planB-only"><time>17:30</time><div><span class="who b">B</span>リカヴィトスの丘で<b>無料の夕日</b>鑑賞（3月の日没は18:30頃）
+          <div class="acts"><a class="mini t" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Lycabettus+Hill+Athens">リカヴィトスの丘</a></div></div></div>
+      </div>
+    </div>
+
+    <div class="day">
+      <div class="date">3/19 <em>金曜日｜DAY 3</em></div>
+      <div class="card">
+        <div class="slot planA-only"><time>08:40</time><div><span class="who a">A</span>アテネ着 → X95バスで市内へ（24時間運行）
+          <div class="acts"><a class="mini" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=Athens+International+Airport&destination=Syntagma+Square+Athens&travelmode=transit">空港→市内 経路</a></div></div></div>
+        <div class="slot"><time>11:00</time><div>シンタグマ広場で<b>衛兵交代式</b>（無料・毎正時。日曜11時は正装の大規模版）
+          <div class="acts"><a class="mini" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Tomb+of+the+Unknown+Soldier+Athens">無名戦士の墓</a></div></div></div>
+        <div class="slot"><time>12:30</time><div>中央市場（ヴァルヴァキオス）で市場めし＆ローカル体験
+          <div class="acts"><a class="mini" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Varvakios+Agora+Athens+Central+Market">アテネ中央市場</a></div></div></div>
+        <div class="slot"><time>17:00</time><div><b>アクロポリス博物館</b>（€20目安・金曜は22:00まで開館）。夜のパルテノンが見えるテラスカフェも
+          <div class="acts"><a class="mini" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Acropolis+Museum">地図</a><a class="mini t" target="_blank" rel="noopener" href="https://www.theacropolismuseum.gr/en/">公式・チケット</a></div></div></div>
+      </div>
+    </div>
+
+    <div class="day">
+      <div class="date">3/20 <em>土曜日｜DAY 4</em> <span class="tag g">日帰り</span></div>
+      <div class="card">
+        <div class="slot"><time>案①</time><div><b>エギナ島</b>：ピレウス港からフェリー約40〜75分。ピスタチオの名産地、港町散策とアフェア神殿
+          <div class="acts"><a class="mini" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=Monastiraki+Station&destination=Piraeus+Port+Gate+E8&travelmode=transit">市内→ピレウス港</a><a class="mini" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Aegina+Port">エギナ港</a><a class="mini t" target="_blank" rel="noopener" href="https://www.ferryhopper.com/ja/">フェリー予約</a></div></div></div>
+        <div class="slot"><time>案②</time><div><b>スニオン岬・ポセイドン神殿</b>：KTELバスで片道約2時間、往復€13前後。海岸線ドライブと絶景の夕日
+          <div class="acts"><a class="mini" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=KTEL+Attikis+Pedion+Areos+bus+stop">KTELバス乗り場</a><a class="mini" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Temple+of+Poseidon+Sounion">ポセイドン神殿</a><a class="mini t" target="_blank" rel="noopener" href="https://ktelattikis.gr/">KTEL時刻表</a></div></div></div>
+        <div class="slot"><time>夜</time><div>翌朝が早いので早めに就寝。ホテルで翌日のルートを確認</div></div>
+      </div>
+    </div>
+
+    <div class="day hl">
+      <div class="date">3/21 <em>日曜日｜DAY 5</em> <span class="tag t">★ハイライト・遺跡無料DAY</span></div>
+      <div class="card">
+        <div class="slot"><time>07:30</time><div><b>8:00開門前に並ぶ</b>。無料チケットは当日<b>現地窓口</b>で発券（南口のほうが空いていることが多い）
+          <div class="acts"><a class="mini t" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Acropolis+South+Entrance+Dionysiou+Areopagitou">アクロポリス南口</a></div></div></div>
+        <div class="slot"><time>08:00</time><div><b>アクロポリス</b>（通常€30）：パルテノン神殿・エレクテイオン・ディオニソス劇場
+          <div class="acts"><a class="mini" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Parthenon+Athens">パルテノン神殿</a></div></div></div>
+        <div class="slot"><time>11:00</time><div>衛兵交代式（日曜11時は大規模な正装版）※時間が合えば</div></div>
+        <div class="slot"><time>12:30</time><div><b>古代アゴラ</b>（ヘファイストス神殿・アタロスの柱廊）
+          <div class="acts"><a class="mini" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Ancient+Agora+of+Athens">古代アゴラ</a></div></div></div>
+        <div class="slot"><time>14:30</time><div><b>ローマン・アゴラ</b>＆風の塔 → ハドリアヌスの図書館
+          <div class="acts"><a class="mini" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Roman+Agora+Athens">ローマン・アゴラ</a><a class="mini" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Hadrian's+Library+Athens">ハドリアヌスの図書館</a></div></div></div>
+        <div class="slot"><time>15:45</time><div>オリンピアゼウス神殿（最終入場16:30、<b>17:00閉門</b>に注意）
+          <div class="acts"><a class="mini" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Temple+of+Olympian+Zeus+Athens">オリンピアゼウス神殿</a></div></div></div>
+        <div class="slot"><time>夜</time><div>モナスティラキの屋上バーからライトアップされたアクロポリスを
+          <div class="acts"><a class="mini" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Monastiraki+Square">モナスティラキ広場</a></div></div></div>
+      </div>
+    </div>
+
+    <div class="day">
+      <div class="date">3/22 <em>月曜日｜DAY 6</em> <span class="tag">帰国</span></div>
+      <div class="card">
+        <div class="slot"><time>午前</time><div>スーパー（AB Vassilopoulos / Sklavenitis）でお土産：オリーブオイル、ハチミツ、ピスタチオ、ハーブティー
+          <div class="acts"><a class="mini" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Sklavenitis+supermarket+Athens+center">近くのスーパー</a></div></div></div>
+        <div class="slot"><time>出発3h前</time><div>X95で空港へ（シンタグマから約60〜90分、渋滞注意）
+          <div class="acts"><a class="mini" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=Syntagma+Square+Athens&destination=Athens+International+Airport&travelmode=transit">市内→空港 経路</a><a class="mini t" target="_blank" rel="noopener" href="https://www.aia.gr/en/">空港フライト情報</a></div></div></div>
+        <div class="slot"><time>→</time><div>帰国便 → <b>3/23（火）東京着</b></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. MAP -->
+<section id="map-sec">
+  <div class="sec-head"><span class="no">05</span><h2>現地行動マップ</h2><p>ピンをタップでGoogleマップ／経路が開きます</p></div>
+  <div class="day-filter no-print" id="dayFilter">
+    <button class="on" data-d="all">すべて</button>
+    <button data-d="18">3/18</button><button data-d="19">3/19</button><button data-d="20">3/20 日帰り</button><button data-d="21">3/21 無料DAY</button><button data-d="stay">宿エリア</button><button data-d="move">交通</button>
+  </div>
+  <div class="map-layout">
+    <div class="map-box">
+      <svg id="map" viewBox="0 0 600 470" role="img" aria-label="アテネ中心部の概略マップ">
+        <rect width="600" height="470" rx="10" fill="#f8f7f3"/>
+        <!-- green areas -->
+        <ellipse cx="230" cy="285" rx="70" ry="42" fill="#e5ead9"/>
+        <ellipse cx="455" cy="130" rx="42" ry="34" fill="#e5ead9"/>
+        <ellipse cx="400" cy="255" rx="34" ry="26" fill="#e5ead9"/>
+        <!-- streets -->
+        <g stroke="#e1ddd2" stroke-width="7" fill="none" stroke-linecap="round">
+          <path d="M70 175 L560 175"/>
+          <path d="M250 60 L250 200"/>
+          <path d="M150 90 L390 210"/>
+          <path d="M370 80 L370 300"/>
+          <path d="M260 330 L470 330"/>
+          <path d="M120 240 L330 360"/>
+        </g>
+        <!-- metro line -->
+        <path d="M60 330 L150 240 L210 180 L250 160 L310 165 L370 200 L560 110" stroke="#1f5f99" stroke-width="3" stroke-dasharray="7 5" fill="none" opacity=".55"/>
+        <text x="64" y="320" font-size="10" fill="#1f5f99" font-family="sans-serif">Metro M3/M1</text>
+        <!-- caution zone -->
+        <ellipse cx="225" cy="85" rx="65" ry="32" fill="#c4583c" opacity=".12" stroke="#c4583c" stroke-dasharray="4 3"/>
+        <text x="175" y="62" font-size="10" fill="#c4583c" font-family="sans-serif" font-weight="700">⚠ 夜間注意（オモニア北西）</text>
+        <!-- edge arrows -->
+        <g font-family="sans-serif" font-size="11" fill="#5d6b7a">
+          <path d="M60 400 l-30 30" stroke="#5d6b7a" stroke-width="2" marker-end="url(#ah)"/>
+          <path d="M560 70 l26 -26" stroke="#5d6b7a" stroke-width="2" marker-end="url(#ah)"/>
+          <path d="M330 440 l0 22" stroke="#5d6b7a" stroke-width="2" marker-end="url(#ah)"/>
+        </g>
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="#5d6b7a"/></marker></defs>
+        <!-- compass -->
+        <g transform="translate(560 430)" font-family="sans-serif"><circle r="16" fill="#fff" stroke="#dfe3e8"/><path d="M0 -11 L4 2 L0 0 L-4 2Z" fill="#0e3a66"/><text y="-19" text-anchor="middle" font-size="10" fill="#0e3a66">N</text></g>
+        <g id="pins"></g>
+      </svg>
+      <p class="note" style="margin:6px 4px 0">※位置関係をつかむための概略図です（縮尺は正確ではありません）。</p>
+    </div>
+    <ul class="spot-list" id="spotList"></ul>
+  </div>
+</section>
+
+<!-- 6. BOOKING -->
+<section id="booking">
+  <div class="sec-head"><span class="no">06</span><h2>予約・公式サイト リンク集</h2><p>日付入りリンクは3/17〜3/22で検索済みの状態で開きます</p></div>
+  <h3 style="font-size:15px">✈️ 航空券</h3>
+  <div class="book-grid">
+    <a class="book" target="_blank" rel="noopener" href="https://www.google.com/travel/flights?q=Flights%20from%20TYO%20to%20ATH%20on%202027-03-17%20through%202027-03-22"><span class="cat">比較</span><span class="nm">Google フライト</span><span class="ds">東京→アテネ 3/17〜3/22で検索。価格推移グラフで最安日を確認</span><span class="go">検索する</span></a>
+    <a class="book" target="_blank" rel="noopener" href="https://www.skyscanner.jp/transport/flights/tyoa/ath/270317/270322/"><span class="cat">比較</span><span class="nm">スカイスキャナー</span><span class="ds">「月全体を表示」で3月の最安日カレンダーを確認</span><span class="go">検索する</span></a>
+    <a class="book" target="_blank" rel="noopener" href="https://www.flyscoot.com/ja"><span class="cat">プランA</span><span class="nm">スクート 公式</span><span class="ds">公式直販が最安なことも。手荷物は事前購入が割安</span><span class="go">公式サイト</span></a>
+    <a class="book" target="_blank" rel="noopener" href="https://www.qatarairways.com/ja-jp/homepage.html"><span class="cat">プランB</span><span class="nm">カタール航空 公式</span><span class="ds">ドーハ長時間乗継は「ストップオーバー」特典もチェック</span><span class="go">公式サイト</span></a>
+  </div>
+  <h3 style="font-size:15px;margin-top:20px">🏨 ホテル（個室）</h3>
+  <div class="book-grid">
+    <a class="book" target="_blank" rel="noopener" href="https://www.booking.com/searchresults.ja.html?ss=Koukaki%2C+Athens&checkin=2027-03-19&checkout=2027-03-22&group_adults=1&no_rooms=1&group_children=0"><span class="cat">プランA・3泊</span><span class="nm">Booking.com｜コウカキ</span><span class="ds">3/19〜3/22で検索。「専用バスルーム」で絞り込み</span><span class="go">空室を見る</span></a>
+    <a class="book" target="_blank" rel="noopener" href="https://www.booking.com/searchresults.ja.html?ss=Koukaki%2C+Athens&checkin=2027-03-18&checkout=2027-03-22&group_adults=1&no_rooms=1&group_children=0"><span class="cat">プランB・4泊</span><span class="nm">Booking.com｜コウカキ</span><span class="ds">3/18〜3/22で検索。無料キャンセル可を選ぶと安心</span><span class="go">空室を見る</span></a>
+    <a class="book" target="_blank" rel="noopener" href="https://www.agoda.com/ja-jp/"><span class="cat">比較</span><span class="nm">Agoda</span><span class="ds">アパートタイプの個室が安いことも。「Athens」で検索</span><span class="go">公式サイト</span></a>
+    <a class="book" target="_blank" rel="noopener" href="https://www.expedia.co.jp/"><span class="cat">比較</span><span class="nm">Expedia</span><span class="ds">航空券＋ホテルのセット割をプランBで比較</span><span class="go">公式サイト</span></a>
+  </div>
+  <h3 style="font-size:15px;margin-top:20px">🏛 観光・交通</h3>
+  <div class="book-grid">
+    <a class="book" target="_blank" rel="noopener" href="https://hhticket.gr/"><span class="cat">遺跡</span><span class="nm">Hellenic Heritage 公式Eチケット</span><span class="ds">有料日の時間指定予約用。無料日は当日窓口で発券</span><span class="go">公式サイト</span></a>
+    <a class="book" target="_blank" rel="noopener" href="https://www.theacropolismuseum.gr/en/"><span class="cat">博物館</span><span class="nm">アクロポリス博物館</span><span class="ds">開館時間・料金・オンラインチケット</span><span class="go">公式サイト</span></a>
+    <a class="book" target="_blank" rel="noopener" href="https://www.ferryhopper.com/ja/"><span class="cat">フェリー</span><span class="nm">Ferryhopper</span><span class="ds">ピレウス⇄エギナの時刻・料金を一括比較</span><span class="go">検索する</span></a>
+    <a class="book" target="_blank" rel="noopener" href="https://www.oasa.gr/en/"><span class="cat">市内交通</span><span class="nm">OASA（アテネ交通局）</span><span class="ds">X95空港バス・メトロの運賃と時刻</span><span class="go">公式サイト</span></a>
+    <a class="book" target="_blank" rel="noopener" href="https://ktelattikis.gr/"><span class="cat">近郊バス</span><span class="nm">KTEL Attikis</span><span class="ds">スニオン岬行きバスの時刻表</span><span class="go">公式サイト</span></a>
+    <a class="book" target="_blank" rel="noopener" href="https://www.aia.gr/en/"><span class="cat">空港</span><span class="nm">アテネ国際空港</span><span class="ds">発着便・ターミナル情報</span><span class="go">公式サイト</span></a>
+    <a class="book" target="_blank" rel="noopener" href="https://www.ezairyu.mofa.go.jp/tabireg/"><span class="cat">安全</span><span class="nm">外務省 たびレジ</span><span class="ds">渡航先の安全情報をメールで受信（無料登録）</span><span class="go">登録する</span></a>
+    <a class="book" target="_blank" rel="noopener" href="https://travel-europe.europa.eu/etias_en"><span class="cat">入国</span><span class="nm">EU 入国制度（EES / ETIAS）</span><span class="ds">シェンゲン入国の最新ルールを出発前に必ず確認</span><span class="go">公式サイト</span></a>
+  </div>
+</section>
+
+<!-- 7. AREAS & DAYTRIPS -->
+<section id="areas">
+  <div class="sec-head"><span class="no">07</span><h2>おすすめ宿泊エリア＆日帰り</h2><p>個室ホテル1泊 約¥12,000目安</p></div>
+  <div class="grid3">
+    <div class="card area">
+      <div class="rank">01</div><h3>コウカキ <span class="tag t">最優先</span></h3>
+      <div class="note">Koukaki｜アクロポリス南側</div>
+      <ul><li>治安が良く落ち着いた住宅街</li><li>アクロポリス・博物館が徒歩圏</li><li>3/21の早朝並びに最適</li></ul>
+      <a class="mini" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Koukaki+Athens">地図で見る</a>
+    </div>
+    <div class="card area">
+      <div class="rank">02</div><h3>モナスティラキ／プシリ</h3>
+      <div class="note">Monastiraki / Psyrri｜交通の要</div>
+      <ul><li>空港メトロ・ピレウス港行きメトロが直通</li><li>日帰りの朝が楽</li><li>夜も賑やか（屋上バー多数）</li></ul>
+      <a class="mini" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Psyrri+Athens">地図で見る</a>
+    </div>
+    <div class="card area">
+      <div class="rank">03</div><h3>パングラティ</h3>
+      <div class="note">Pangrati｜ローカル派</div>
+      <ul><li>地元の食堂が多く食費が安い</li><li>個室アパートのコスパ良</li><li>パナシナイコ・スタジアムが近い</li></ul>
+      <a class="mini" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Pangrati+Athens">地図で見る</a>
+    </div>
+  </div>
+  <div class="warn">⚠ <b>オモニア駅北西の裏通り</b>は夜間は避けましょう。地下鉄やモナスティラキ周辺の人混みではスリにも注意（バッグは前に）。</div>
+
+  <h3 style="margin-top:28px">⛴ 3/20 格安日帰りトリップ比較</h3>
+  <div class="grid2">
+    <div class="card daytrip">
+      <span class="tag">案①</span> <b style="font-size:17px;color:var(--blue)">エギナ島</b>
+      <div class="route"><b>市内</b><span class="arrow">→ メトロM1 約30分 →</span><b>ピレウス港</b><span class="arrow">→ フェリー 40〜75分 →</span><b>エギナ</b></div>
+      <ul style="font-size:14px;margin:0;padding-left:1.1em"><li>3月も通年運航。島気分を一番安く味わえる</li><li>名物のピスタチオは絶好のお土産</li><li>高速船と通常フェリーで料金差あり → 通常便が安い</li></ul>
+    </div>
+    <div class="card daytrip">
+      <span class="tag t">案②</span> <b style="font-size:17px;color:var(--terra)">スニオン岬・ポセイドン神殿</b>
+      <div class="route"><b>ペディオン・アレオス公園付近</b><span class="arrow">→ KTELバス 約2h（往復€13前後）→</span><b>スニオン岬</b></div>
+      <ul style="font-size:14px;margin:0;padding-left:1.1em"><li>エーゲ海を見下ろす断崖の神殿</li><li>夕日の名所。帰りのバス時刻は必ず確認</li><li>※神殿の入場料は別途（無料日は3/21のみ）</li></ul>
+    </div>
+  </div>
+</section>
+
+<!-- 8. TIPS -->
+<section id="tips">
+  <div class="sec-head"><span class="no">08</span><h2>現地での節約ポイント・注意点</h2><p>知っているだけで数千〜数万円変わる</p></div>
+  <div class="tips">
+    <div class="tip t"><div class="ic">🎟</div><div><h4>無料開放日を最優先に</h4><p>アクロポリスの冬期半額・7遺跡共通パスは<b>2025年4月に廃止</b>（通常通年€30）。3月の無料開放日は<b>3/6・3/7・3/21</b>。</p></div></div>
+    <div class="tip t"><div class="ic">🚫</div><div><h4>3/25は主要遺跡が休館</h4><p>ギリシャ独立記念日。アクロポリスなど主要遺跡が閉まるので日程に入れない。</p></div></div>
+    <div class="tip"><div class="ic">🚌</div><div><h4>空港〜市内はX95バス</h4><p>メトロ約€9に対し、24時間運行の空港バス<b>X95は約€5.5</b>。往復で約€7節約。</p></div></div>
+    <div class="tip"><div class="ic">🥙</div><div><h4>食事はピタギロス＆ベーカリー</h4><p>ピタギロスは€3.5〜4.5前後。朝はベーカリーのスパナコピタ。1日<b>2,500〜4,000円</b>に収まる。</p></div></div>
+    <div class="tip"><div class="ic">🧳</div><div><h4>LCCは機内持ち込みのみで</h4><p>プランAは手荷物を増やすと最安が崩れる。重量制限を事前に確認し、お土産は軽いものを。</p></div></div>
+    <div class="tip"><div class="ic">💧</div><div><h4>水道水は飲用可</h4><p>アテネの水道水は基本的に飲めます。マイボトルでペットボトル代を節約。</p></div></div>
+    <div class="tip"><div class="ic">🕔</div><div><h4>冬期は17:00閉門</h4><p>3/21は最終入場16:30。午後に回す遺跡ほど時間に注意して、近い順に巡る。</p></div></div>
+    <div class="tip"><div class="ic">💳</div><div><h4>カードはタッチ決済が便利</h4><p>メトロ・バスはタッチ決済対応が拡大中。海外手数料の低いカードを1枚用意。</p></div></div>
+  </div>
+</section>
+
+<!-- 9. TOOLS -->
+<section id="tools">
+  <div class="sec-head"><span class="no">09</span><h2>旅の便利ツール</h2><p>チェック状態はこの端末に保存されます</p></div>
+  <div class="tools">
+    <div class="card">
+      <h3>💶 ユーロ円換算</h3>
+      <div class="conv">
+        <div class="row"><input type="number" id="eur" value="20" min="0" step="0.5" aria-label="ユーロ"> <span>€</span></div>
+        <div class="row"><span class="note">レート 1€ =</span><input type="number" id="rate" value="175" min="100" max="250" step="1" style="width:90px" aria-label="レート"><span class="note">円</span></div>
+        <div class="res" id="jpy">≈ ¥3,500</div>
+        <div class="note">早見：ピタギロス€4≈¥700／X95 €5.5≈¥960／アクロポリス€30≈¥5,250</div>
+      </div>
+      <h3 style="margin-top:18px">🌤 3月のアテネ</h3>
+      <div class="weather"><div>最高<b>17℃</b></div><div>最低<b>9℃</b></div><div>雨<b>約8日</b></div></div>
+      <p class="note">朝晩は冷えるので薄手のダウンや重ね着を。遺跡は大理石で滑りやすいので歩きやすい靴必須。</p>
+    </div>
+    <div class="card">
+      <h3>✅ 持ち物・準備チェック</h3>
+      <div class="progress"><div id="prog"></div></div>
+      <div class="note" id="progTxt">0 / 0</div>
+      <ul class="check" id="checklist"></ul>
+    </div>
+    <div class="card">
+      <h3>🗣 使えるギリシャ語</h3>
+      <table class="phr">
+        <tr><td>こんにちは</td><td>ヤ・ス</td></tr>
+        <tr><td>ありがとう</td><td>エフハリストー</td></tr>
+        <tr><td>おはよう</td><td>カリメラ</td></tr>
+        <tr><td>こんばんは</td><td>カリスペラ</td></tr>
+        <tr><td>はい / いいえ</td><td>ネー / オーヒ</td></tr>
+        <tr><td>お会計お願いします</td><td>トン・ログリアズモ・パラカロー</td></tr>
+        <tr><td>いくらですか？</td><td>ポソ・カニ？</td></tr>
+      </table>
+      <h3 style="margin-top:18px">🆘 緊急連絡先</h3>
+      <table class="phr">
+        <tr><td>緊急（警察・救急・消防）</td><td>112</td></tr>
+        <tr><td>観光警察</td><td>1571</td></tr>
+        <tr><td>在ギリシャ日本国大使館</td><td><a target="_blank" rel="noopener" href="https://www.gr.emb-japan.go.jp/">公式サイト</a></td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>掲載の航空券・ホテル料金は2026年12月12日時点の相場目安です。価格・運航スケジュール・遺跡の開館日／無料開放日は変更される場合があるため、予約前に必ず各公式サイトで最新情報をご確認ください。為替は1€≈175円で概算。</p>
+    <p>© 2027 Athens Budget Trip Plan</p>
+  </div>
+</footer>
+
+<script>
+// countdown
+(function(){
+  var d=new Date('2027-03-17T00:00:00+09:00'), n=Math.ceil((d-new Date())/864e5);
+  document.getElementById('cd').textContent = n>0 ? n : '出発済み';
+})();
+
+// plan toggle
+function setPlan(p){
+  document.body.classList.remove('showA','showB');document.body.classList.add('show'+p);
+  document.getElementById('tA').classList.toggle('on',p==='A');
+  document.getElementById('tB').classList.toggle('on',p==='B');
+}
+
+// calculator
+(function(){
+  var f=document.getElementById('cFlight'),n=document.getElementById('cN'),h=document.getElementById('cH'),fd=document.getElementById('cF'),m=document.getElementById('cM');
+  function yen(v){return '¥'+Math.round(v).toLocaleString('ja-JP')}
+  function calc(){
+    var N=+n.value; document.getElementById('vN').textContent=N;
+    document.getElementById('vH').textContent=yen(h.value);
+    document.getElementById('vF').textContent=yen(fd.value);
+    var food=fd.value*(N+0.5);
+    var t=+f.value + h.value*N + food + (m.checked?3500:0);
+    document.getElementById('cOut').textContent=yen(t);
+    document.getElementById('cNote').textContent='（航空 '+yen(f.value)+' ＋ 宿 '+yen(h.value*N)+' ＋ 食・交通 '+yen(food)+(m.checked?' ＋ 博物館 ¥3,500':'')+'）';
+  }
+  [f,n,h,fd,m].forEach(function(e){e.addEventListener('input',calc)});
+  f.addEventListener('change',function(){ n.value = f.value==='146307'?4:3; calc(); });
+  calc();
+})();
+
+// map
+var spots=[
+  {n:'アクロポリス（パルテノン神殿）',x:250,y:240,d:['21'],c:'t',q:'Acropolis of Athens',s:'3/21 無料！8:00開門。通常€30'},
+  {n:'アクロポリス博物館',x:285,y:290,d:['19'],c:'',q:'Acropolis Museum',s:'金曜は22:00まで。€20目安'},
+  {n:'古代アゴラ',x:185,y:200,L:1,d:['21'],c:'t',q:'Ancient Agora of Athens',s:'ヘファイストス神殿。3/21無料'},
+  {n:'ローマン・アゴラ／風の塔',x:240,y:192,d:['21'],c:'t',q:'Roman Agora Athens',s:'3/21無料'},
+  {n:'オリンピアゼウス神殿',x:345,y:268,d:['21'],c:'t',q:'Temple of Olympian Zeus',s:'16:30最終入場'},
+  {n:'モナスティラキ広場',x:215,y:168,d:['21','stay','move'],c:'',q:'Monastiraki Square',s:'メトロ駅。屋上バーで夜景'},
+  {n:'プラカ／アナフィオティカ',x:285,y:212,d:['18'],c:'',q:'Anafiotika Athens',s:'白壁の路地散歩'},
+  {n:'シンタグマ広場（衛兵交代）',x:345,y:178,d:['19','move'],c:'',q:'Syntagma Square',s:'X95空港バス発着。毎正時の衛兵交代'},
+  {n:'アテネ中央市場',x:245,y:118,d:['19'],c:'',q:'Varvakios Agora',s:'市場めし・ローカル体験'},
+  {n:'リカヴィトスの丘',x:455,y:125,d:['18'],c:'',q:'Lycabettus Hill',s:'無料の夕日スポット'},
+  {n:'コウカキ（宿①）',x:230,y:330,d:['stay'],c:'g',q:'Koukaki Athens',s:'最優先。治安良好・遺跡徒歩圏'},
+  {n:'プシリ（宿②）',x:180,y:145,d:['stay'],c:'g',q:'Psyrri Athens',s:'メトロ接続が便利'},
+  {n:'パングラティ（宿③）',x:430,y:300,d:['stay'],c:'g',q:'Pangrati Athens',s:'ローカル食堂・アパート'},
+  {n:'オモニア広場',x:250,y:95,d:['move'],c:'',q:'Omonia Square',s:'⚠ 北西の裏通りは夜間注意'},
+  {n:'→ ピレウス港（エギナ島行き）',x:62,y:395,d:['20','move'],c:'',q:'Piraeus Port',s:'メトロM1で約30分',dir:1},
+  {n:'→ アテネ国際空港',x:545,y:80,d:['move'],c:'',q:'Athens International Airport',s:'X95バス約€5.5・24h',dir:1},
+  {n:'→ スニオン岬（KTELバス）',x:330,y:425,d:['20'],c:'',q:'Temple of Poseidon Sounion',s:'片道約2時間・往復€13前後',dir:1}
+];
+(function(){
+  var g=document.getElementById('pins'),list=document.getElementById('spotList'),NS='http://www.w3.org/2000/svg';
+  var col={'':'#1f5f99',t:'#c4583c',g:'#6f7d4e'};
+  spots.forEach(function(s,i){
+    var url='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(s.q);
+    var dir='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(s.q)+'&travelmode=transit';
+    var a=document.createElementNS(NS,'a');a.setAttribute('href',url);a.setAttribute('target','_blank');
+    var p=document.createElementNS(NS,'g');p.setAttribute('class','pin');p.dataset.d=s.d.join(' ');
+    var c=document.createElementNS(NS,'circle');c.setAttribute('cx',s.x);c.setAttribute('cy',s.y);c.setAttribute('r',11);c.setAttribute('fill',col[s.c]);c.setAttribute('stroke','#fff');c.setAttribute('stroke-width',2);
+    var t=document.createElementNS(NS,'text');t.setAttribute('x',s.x);t.setAttribute('y',s.y+4);t.setAttribute('text-anchor','middle');t.setAttribute('style','fill:#fff;stroke:none;font-size:10px;font-weight:700');t.textContent=i+1;
+    var l=document.createElementNS(NS,'text');var right=s.x<470&&!s.L;l.setAttribute('x',right?s.x+15:s.x-15);l.setAttribute('y',s.y+4);l.setAttribute('text-anchor',right?'start':'end');l.textContent=s.n.replace(/（.*?）/,'').replace('→ ','');
+    var ti=document.createElementNS(NS,'title');ti.textContent=s.n+'：'+s.s;
+    p.appendChild(ti);p.appendChild(c);p.appendChild(t);p.appendChild(l);a.appendChild(p);g.appendChild(a);
+    var li=document.createElement('li');li.dataset.d=s.d.join(' ');
+    li.innerHTML='<span class="n '+s.c+'">'+(i+1)+'</span><b>'+s.n+'</b><br><span class="note">'+s.s+'</span><br>'+
+      '<a class="mini" target="_blank" rel="noopener" href="'+url+'">地図</a> <a class="mini t" target="_blank" rel="noopener" href="'+dir+'">現在地から経路</a>';
+    list.appendChild(li);
+  });
+  document.getElementById('dayFilter').addEventListener('click',function(e){
+    var b=e.target.closest('button');if(!b)return;var d=b.dataset.d;
+    this.querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b)});
+    document.querySelectorAll('#map .pin, #spotList li').forEach(function(el){
+      el.classList.toggle('dim', d!=='all' && el.dataset.d.split(' ').indexOf(d)<0);
+    });
+  });
+})();
+
+// currency
+(function(){
+  var e=document.getElementById('eur'),r=document.getElementById('rate');
+  function u(){document.getElementById('jpy').textContent='≈ ¥'+Math.round((+e.value||0)*(+r.value||0)).toLocaleString('ja-JP')}
+  e.addEventListener('input',u);r.addEventListener('input',u);u();
+})();
+
+// checklist
+(function(){
+  var items=['パスポート（残存期間：シェンゲン出国予定日から3ヶ月以上）','EU入国制度（EES/ETIAS）の最新要件を確認','航空券の予約（3/17発）','個室ホテル予約（無料キャンセル可）','海外旅行保険 / カード付帯保険の確認','たびレジ登録','ユーロ少額（バス・屋台用）','海外手数料の低いクレジットカード','eSIM / SIM・モバイル通信','変換プラグ（Cタイプ）','歩きやすい靴・薄手ダウン','折りたたみ傘','マイボトル','LCC機内持ち込み重量の確認','3/21は早起き！アラーム設定'];
+  var KEY='athens2027-check',st={};
+  try{st=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+  var ul=document.getElementById('checklist');
+  function upd(){var done=items.filter(function(_,i){return st[i]}).length;document.getElementById('prog').style.width=(done/items.length*100)+'%';document.getElementById('progTxt').textContent=done+' / '+items.length+' 完了';}
+  items.forEach(function(t,i){
+    var li=document.createElement('li');var cb=document.createElement('input');cb.type='checkbox';cb.id='ck'+i;cb.checked=!!st[i];
+    var lb=document.createElement('label');lb.htmlFor=cb.id;lb.innerHTML='<span>'+t+'</span>';
+    if(cb.checked)li.classList.add('done');
+    cb.addEventListener('change',function(){st[i]=cb.checked;li.classList.toggle('done',cb.checked);try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}upd();});
+    li.appendChild(cb);li.appendChild(lb);ul.appendChild(li);
+  });
+  upd();
+})();
+</script>
+</body>
+</html>
