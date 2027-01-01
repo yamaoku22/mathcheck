@@ -50,7 +50,7 @@ const ASK = {
 {"found":true,"name":"正式名","industry":"業界","note":"同名企業などの注意かnull","summary":"何をして誰からお金をもらう会社か。60字以内",
 "segments":[{"name":"事業","share":売上に占める%かnull,"what":"内容を40字以内"}],
 "currency":"決算書の金額の通貨コード。JPY、USDなど",
-"finance":[{"year":決算期末の西暦年,"revenue":売上高(億単位の数値),"profit":営業利益(億単位の数値),"equity_ratio":自己資本比率(%の数値)かnull,"assets":総資産(億単位の数値)かnull,"retained":利益剰余金(億単位の数値)かnull}],"finance_note":"連結か単体か、決算月、利益の種類","finance_src":番号,
+"finance":[{"year":決算期末の西暦年,"revenue":売上高(億単位の数値),"profit":営業利益(億単位の数値),"equity_ratio":自己資本比率(%の数値)かnull,"assets":総資産(億単位の数値)かnull,"retained":利益剰余金(億単位の数値)かnull,"net":最終利益(親会社に帰属する当期純利益。億単位の数値。赤字は負)かnull,"cfo":営業活動によるキャッシュフロー(億単位の数値。マイナスは負)かnull,"cash":現金及び現金同等物の期末残高(億単位の数値)かnull}],"finance_note":"連結か単体か、決算月、利益の種類","finance_src":番号,
 "balance":{"asof":"決算期","bank":銀行・保険・証券・リースなどの金融業ならtrue,"assets":総資産(億単位の数値),"equity_ratio":自己資本比率(%の数値。IFRSなら親会社所有者帰属持分比率),"retained":利益剰余金(億単位の数値。マイナスなら負の数),"src":番号},
 "fin":金融業でなければnull。金融業なら{"kind":"bank(銀行), insurance(保険), securities(証券), other(リース・カードなど)のどれか","rule":"銀行ならintl(国際統一基準)かdomestic(国内基準)。保険ならesr(2026年3月期からの経済価値ベースの新しい基準)かsmr(それより前のソルベンシー・マージン比率)。ほかはnull","years":[{"year":決算期末の西暦年,"ratio":健全性の規制比率(%の数値)かnull,"roe":ROE(%の数値)かnull,"third":銀行なら不良債権比率、損害保険ならコンバインドレシオ、ほかは自己資本比率(%の数値)かnull}],"life":生命保険が中心ならtrue,"asof":"最新の決算期","src":番号},
 "clients":{"top2":売上に占める上位2社の合計(%の数値)かnull,"t":"売上が少数の取引先に偏っていないか。有価証券報告書の主要な顧客の社名と割合","src":番号},
@@ -61,6 +61,7 @@ const ASK = {
 "sources":[{"title":"ページ名","url":"https://..."}]}
 金額はすべてcurrencyの通貨のまま、億を単位にした数値で入れ、円に換算しない。日本企業はふつうJPY。米国企業ならUSDで、391,035 million（3,910億ドル）は3910.35、1 billionは10。financeとbalanceは必ず同じ通貨にそろえ、記事の円換算の金額を混ぜない。summaryや強みなどの文章に金額を書くときも、元の通貨の単位を付ける。
 finのratioは、銀行なら規制上の総自己資本比率（国内基準行は自己資本比率）、証券なら自己資本規制比率、保険ならruleに書いた方の比率。貸借対照表から計算した自己資本比率を入れない。持株会社なら連結。yearsは古い順に最大5年分で、全部の年を最新年と同じruleの比率にそろえ、別の基準の年はratioをnullにする。
+数字は決算書から取る。まず最新の本決算の決算短信か有価証券報告書（米国企業は10-Kか通期の決算発表）を1つ開けるところまで探し、そこに載っている売上、営業利益、最終利益、総資産、自己資本比率、利益剰余金、営業キャッシュフロー、現金をまとめて埋める。最新年のこの8つは、nullを残さないよう検索語を変えて探し直す。見つからない数字を推測や計算の当て推量で埋めない。
 financeは古い順に最大5年分。自己資本比率、総資産、利益剰余金も、有価証券報告書の「主要な経営指標等の推移」や各年の決算短信で確認できた年は入れ、なければnull。強みと課題は各3つ、競合は3社まで。balanceはfinanceの最新年と同じ期、同じ連結・単体の区分にそろえる。有価証券報告書がない会社は「会社名 決算公告」でも探す。
 ${RULES}`,
   inv: (n) => `「${n}」の株価と、投資を考えるときに見る事実を調べてください。今日は${day()}です。
@@ -246,15 +247,18 @@ const fold = (t) => t.normalize("NFKC").toLowerCase().replace(/[ァ-ヶ]/g, (c) 
 let book = null, picks = [], at = -1;
 const names = () => (book ??= (self.COMPANIES || "").split("\n").filter(Boolean).map((l) => { const [name, yomi, words, field, code, tier] = l.split("\t"); return { name, k: fold(name), yomi, words: words.split(" "), field, code, tier: +tier }; }));
 // Securities code of a listed company, for its Buffett Code page; "" when unlisted or unknown.
-const codes = new Map();
-function codeOf(c) {
-  if (!self.COMPANIES) return "";
+const known = new Map();
+function entry(c) { // the listed or registered company behind a saved one
+  if (!self.COMPANIES) return null;
   const id = `${c.name}|${c.biz?.name || ""}`;
-  if (!codes.has(id)) { const ks = [c.name, c.biz?.name].filter(Boolean).map((n) => fold(String(n))); codes.set(id, names().find((x) => x.code && ks.includes(x.k))?.code || ""); }
-  return codes.get(id);
+  if (!known.has(id)) { const ks = [c.name, c.biz?.name].filter(Boolean).map((n) => fold(String(n))), hits = names().filter((x) => ks.includes(x.k)); known.set(id, hits.find((x) => x.code) || hits[0] || null); }
+  return known.get(id);
 }
+const codeOf = (c) => entry(c)?.code || "";
+const KIND = { "銀行業": "bank", "保険業": "insurance", "証券、商品先物取引業": "securities", "その他金融業": "other" };
+const isBank = (c) => c.biz?.balance?.bank === true || (c.biz?.balance?.bank !== false && !!KIND[entry(c)?.field]);
 const buffett = (code) => `https://www.buffett-code.com/${code ? `company/${code}/` : ""}`;
-document.querySelector('script[src="companies.js"]')?.addEventListener("load", () => draw(false));
+for (const f of ["companies.js", "fs.js"]) document.querySelector(`script[src="${f}"]`)?.addEventListener("load", () => draw(false));
 function suggest(text) {
   let k = fold(text); if (/[ぁ-ん]/.test(k)) k = k.replace(/[a-z]+$/, ""); // half-typed romaji such as "そn"
   if (!k || !self.COMPANIES) return [];
@@ -328,33 +332,55 @@ const RULE = {
   smr: { t: "ソルベンシー・マージン比率", min: 200, thin: 300, max: 1200, at: [[200, "最低ライン"]] },
   securities: { t: "自己資本規制比率", min: 120, thin: 140, max: 500, at: [[120, "最低ライン"]] },
 };
-function finance(c) { // null unless this is a financial company whose own figures were looked up
-  const f = obj(c.biz?.fin); if (c.biz?.balance?.bank !== true || !f) return null;
-  const ys = list(f.years).filter((y) => number(y.year) !== null).sort((a, b) => a.year - b.year), rule = f.kind === "securities" ? RULE.securities : (f.kind === "bank" && /^(intl|domestic)$/.test(f.rule)) || (f.kind === "insurance" && /^(esr|smr)$/.test(f.rule)) ? RULE[f.rule] : null;
-  const now = (k) => { const y = [...ys].reverse().find((x) => number(x[k]) !== null); return y ? number(y[k]) : null; };
-  return { f, ys, rule, now };
+function finance(c) { // null unless this is a financial company
+  if (!isBank(c)) return null;
+  const f = obj(c.biz?.fin) || {}, by = new Map(), kind = f.kind || KIND[entry(c)?.field] || "other";
+  for (const y of last(c)) { const eq = y.equity ?? (number(y.equity_ratio) !== null && y.assets > 0 ? (y.assets * y.equity_ratio) / 100 : null); by.set(y.year, { year: y.year, roe: eq > 0 && number(y.net) !== null ? (y.net / eq) * 100 : null, own: number(y.equity_ratio), eq }); }
+  for (const y of list(f.years)) if (number(y.year) !== null) { const o = by.get(+y.year) || { year: +y.year }; by.set(+y.year, { ...o, ratio: number(y.ratio), roe: number(y.roe) ?? o.roe ?? null, third: number(y.third) }); }
+  const ys = [...by.values()].sort((a, b) => a.year - b.year), rule = kind === "securities" ? RULE.securities : (kind === "bank" && /^(intl|domestic)$/.test(f.rule)) || (kind === "insurance" && /^(esr|smr)$/.test(f.rule)) ? RULE[f.rule] : null;
+  const now = (k) => { const y = [...ys].reverse().find((x) => number(x[k]) !== null); return y ? number(y[k]) : null; }, run = (k) => yearly(ys, (y) => number(y[k]));
+  const eqs = run("eq"), grow = eqs.length > 1 && eqs.at(-2).y > 0 ? (eqs.at(-1).y / eqs.at(-2).y - 1) * 100 : null;
+  return { f: { ...f, kind }, rule, now, run, grow, ruled: !!rule && now("ratio") !== null };
 }
+// The figures on show, each with its guideline, its meaning in everyday words and its yearly history.
 function checks(c) {
-  const fi = finance(c), b = obj(c.biz?.balance) || {}, no = "数字が見つかりません";
+  const fi = finance(c), ys = last(c), y = ys.at(-1) || {}, no = "数字が見つかりません", u = unitOf(c), oku = amountOf(c);
+  const n = (v) => Math.abs(v).toFixed(1).replace(/\.0$/, ""), ratio = (a, b) => (number(a) !== null && b > 0 ? (a / b) * 100 : null), run = (f) => yearly(ys, f);
+  const own = (what, more) => { const v = number(y.equity_ratio); return { t: "自己資本比率", v, what, plain: v >= 0 ? `会社の財産100${u}のうち、${n(v)}${u}が返さなくてよいお金です。` : "財産を全部売っても、借金を返しきれない状態です。", hist: run((x) => number(x.equity_ratio)), max: 80, ...more(v) }; };
+  let out;
   if (fi) {
-    const { f, rule, now } = fi, roe = now("roe"), r = now("ratio"), t = now("third"), bank = f.kind === "bank", loss = f.kind === "insurance" && f.life !== true;
-    return [
-      { t: "ROE", v: roe, what: "株主のお金で稼ぐ力", goal: 8, max: 20, at: [[8, "目標の目安"]], good: roe >= 8, tone: roe < 0 ? "bad" : roe >= 8 ? "good" : "", say: roe === null ? no : roe >= 8 ? "目安以上" : roe >= 0 ? "目安より低い" : "最終赤字" },
-      { t: rule?.t || "健全性の比率", v: r, what: "大きな損に耐える力", goal: rule?.min ?? null, max: rule?.max || 100, at: rule?.at || [], good: !!rule && r >= rule.thin, tone: !rule || r === null ? "" : r < rule.min ? "bad" : r < rule.thin ? "low" : "good", say: r === null ? (f.kind === "other" ? "共通の最低ラインがない業種" : no) : !rule ? "基準の種類が不明" : r < rule.min ? "最低ラインを下回る" : r < rule.thin ? "余裕は少なめ" : "最低ラインに余裕あり" },
-      bank ? { t: "不良債権比率", v: t, what: "返ってこないおそれのある貸出（低いほど良い）", goal: 3, max: 8, at: [[3, "これより低く"]], flip: true, good: t !== null && t <= 3, tone: t === null ? "" : t <= 3 ? "good" : "low", say: t === null ? no : t <= 3 ? "低い" : "高め" }
-        : loss ? { t: "コンバインドレシオ", v: t, what: "保険料に対する支払いと経費（低いほど良い）", goal: 100, max: 130, at: [[100, "黒字の境目"]], flip: true, good: t !== null && t < 100, tone: t === null ? "" : t < 100 ? "good" : "low", say: t === null ? no : t < 100 ? "保険の本業は黒字" : "保険の本業は赤字" }
-        : { t: "自己資本比率", v: t ?? number(b.equity_ratio), what: "参考。30%の目安は使わない", goal: null, max: 80, at: [], good: false, tone: "", say: (t ?? number(b.equity_ratio)) === null ? no : "同業と比べる" },
-    ].map((x) => ({ ...x, good: x.v !== null && x.good, tone: x.v === null ? "" : x.tone, text: pct(x.v) }));
+    const { rule, now, run, grow, ruled } = fi, kind = fi.f.kind, roe = now("roe"), r = now("ratio"), t = now("third"), loss = kind === "insurance" && fi.f.life !== true && t !== null;
+    out = [
+      { t: "ROE", v: roe, what: "株主のお金で稼ぐ力", goal: 8, max: 20, at: [[8, "目標の目安"]], good: roe >= 8, tone: roe < 0 ? "bad" : roe >= 8 ? "good" : "", say: roe >= 8 ? "目安以上" : roe >= 0 ? "黒字" : "最終赤字", plain: roe >= 0 ? `株主のお金100${u}で、1年に${n(roe)}${u}の利益を出しています。` : `株主のお金100${u}に対して、1年で${n(roe)}${u}の赤字です。`, hist: run("roe") },
+      ruled ? { t: rule.t, v: r, what: "大きな損に耐える力", goal: rule.min, max: rule.max, at: rule.at, good: r >= rule.thin, tone: r < rule.min ? "bad" : r < rule.thin ? "low" : "good", say: r < rule.min ? "最低ラインを下回る" : r < rule.thin ? "余裕は少なめ" : "最低ラインに余裕あり", hist: run("ratio"),
+        plain: kind === "bank" ? `リスクのある資産100${u}に対して、損に耐えるお金が${n(r)}${u}あります。` : rule === RULE.esr ? `200年に1度ほどの大きな損に備える額の、${n(r / 100)}倍の余力があります。` : rule === RULE.smr ? "大災害などに備える余力です。2026年3月期からは新しい基準（ESR）に変わりました。" : `想定されるリスクの額の、${n(r / 100)}倍の余力があります。` }
+        : { t: "自己資本の増減", v: grow, what: "損に耐えるお金が増えているか（前の年から）", goal: null, max: 30, at: [], good: grow >= 0, tone: grow >= 0 ? "good" : "low", say: grow >= 0 ? "増えている" : "減っている", plain: `損が出たときに支えになるお金が、1年で${n(grow)}%${grow >= 0 ? "増えました" : "減りました"}。`, hist: [] },
+      kind === "bank" && t !== null ? { t: "不良債権比率", v: t, what: "返ってこないおそれのある貸出（低いほど良い）", goal: 3, max: 8, at: [[3, "これより低く"]], flip: true, good: t <= 3, tone: t <= 3 ? "good" : "low", say: t <= 3 ? "低い" : "高め", plain: `貸したお金100${u}のうち、${n(t)}${u}が返ってこないおそれのあるお金です。`, hist: run("third") }
+        : loss ? { t: "コンバインドレシオ", v: t, what: "保険料に対する支払いと経費（低いほど良い）", goal: 100, max: 130, at: [[100, "黒字の境目"]], flip: true, good: t < 100, tone: t < 100 ? "good" : "low", say: t < 100 ? "保険の本業は黒字" : "保険の本業は赤字", plain: `保険料100${u}に対して、保険金と経費に${n(t)}${u}かかっています。`, hist: run("third") }
+        : own("参考。金融では30%の目安を使わない", () => ({ goal: null, at: [], good: false, tone: "", say: "同業と比べる" })),
+    ];
+  } else {
+    const op = y.profitName !== "最終利益", m = ratio(y.profit, y.revenue), cf = ratio(y.cfo, y.revenue), kept = [...ys].reverse().find((x) => number(x.retained) !== null && x.assets > 0), k = kept ? ratio(kept.retained, kept.assets) : null;
+    const [a, b, d] = op ? [30, 10, 5] : [20, 7, 3]; // net profit is after tax, so its steps are lower
+    out = [
+      { t: `${y.profitName || "営業利益"}率`, v: m, what: op ? "本業で稼ぐ力" : "最後に残る利益（営業利益を出していない会社）", goal: b, max: op ? 40 : 28, at: [[d, "平均"], [b, "優良"], [a, "すごい"]], good: m >= b, tone: m < 0 ? "bad" : m >= b ? "good" : m < d ? "low" : "", say: m >= a ? "とても高い" : m >= b ? "良い" : m >= d ? "平均なみ" : m >= 0 ? "平均より低い" : "赤字",
+        plain: m >= 0 ? `100${u}売ると、利益が${n(m)}${u}残ります。` : `100${u}売るごとに、${n(m)}${u}の赤字です。`, hist: run((x) => ratio(x.profit, x.revenue)) },
+      own("借金に頼りすぎていないか", (v) => ({ goal: 30, at: [[30, "最低ライン"], [50, "安心"]], good: v >= 30, tone: v < 0 ? "bad" : v >= 30 ? "good" : "low", say: v >= 50 ? "安心" : v >= 30 ? "目安以上" : v >= 0 ? "目安の30%に届かない" : "借金が財産より多い" })),
+      { t: "営業キャッシュフロー", v: cf, what: "本業で現金が増えているか（売上に対して）", goal: 0, max: 30, at: [[10, "しっかり"]], good: cf > 0, tone: cf > 0 ? "good" : "low", say: cf >= 10 ? "しっかり増えている" : cf > 0 ? "増えている" : "減っている", plain: cf >= 0 ? `本業で、1年に${oku(y.cfo)}の現金が増えました。` : `本業で、1年に${oku(Math.abs(y.cfo || 0))}の現金が出ていきました。`, hist: run((x) => ratio(x.cfo, x.revenue)) },
+      ...(k === null && ys.length ? [] : [{ t: "利益剰余金の割合", v: k, what: "これまでの儲けの蓄え（総資産に対して）", goal: 30, max: 80, at: [[30, "ほしい線"]], good: k >= 30, tone: k < 0 ? "bad" : k >= 30 ? "good" : "low", say: k >= 30 ? "十分" : k >= 0 ? "目安の30%に届かない" : "蓄えがマイナス", plain: k >= 0 ? `総資産${oku(kept?.assets)}のうち、${oku(kept?.retained)}がこれまでの儲けの蓄えです（${kept?.year}年）。` : `${oku(Math.abs(kept?.retained || 0))}のマイナスです。赤字の積み重ねか、自社株買いなど株主への大きな還元が考えられます。`, hist: run((x) => ratio(x.retained, x.assets)) }]),
+    ];
   }
-  const y = last(c).at(-1), kept = number(b.retained), assets = number(b.assets), bank = b.bank === true;
-  const margin = y && y.revenue > 0 && number(y.profit) !== null ? (y.profit / y.revenue) * 100 : null;
-  const share = kept !== null && assets > 0 ? (kept / assets) * 100 : null;
-  const grade = (v, steps) => (v === null ? no : bank ? "金融業は目安の対象外" : steps.find(([min]) => v >= min)[1]);
-  return [
-    { t: "営業利益率", v: margin, what: "本業で稼ぐ力", goal: 10, max: 40, at: [[5, "平均"], [10, "優良"], [30, "すごい"]], say: grade(margin, [[30, "とても高い"], [10, "良い"], [5, "平均なみ"], [0, "平均より低い"], [-Infinity, "本業が赤字"]]) },
-    { t: "自己資本比率", v: number(b.equity_ratio), what: "借金に頼りすぎていないか", goal: 30, max: 80, at: [[30, "最低ライン"], [50, "安心"]], say: grade(number(b.equity_ratio), [[50, "安心"], [30, "目安以上"], [-Infinity, "目安の30%に届かない"]]) },
-    { t: "利益剰余金の割合", v: share, what: "これまでの儲けの蓄え（総資産に対して）", goal: 30, max: 80, at: [[30, "ほしい線"]], say: grade(share, [[30, "十分"], [0, "目安の30%に届かない"], [-Infinity, "蓄えがマイナス"]]) },
-  ].map((x, i) => { const good = !bank && x.v !== null && x.v >= x.goal; return { ...x, ...(bank ? { goal: null, at: [] } : {}), text: pct(x.v), good, tone: bank || x.v === null ? "" : x.v < 0 ? "bad" : good ? "good" : i || x.v < 5 ? "low" : "" }; });
+  return out.map((x) => (x.v === null ? { ...x, good: false, tone: "", say: no, plain: "決算書の数字がまだありません。", text: pct(null) } : { ...x, text: pct(x.v) }));
+}
+// Yes-or-no questions that the financial statements alone can answer. ok is null when the line was not found.
+function tests(c) {
+  const ys = last(c), y = ys.at(-1) || {}, p = ys.at(-2), num = (v) => number(v), q = (k, v, ok, t) => ({ k, ok: v === null || v === undefined ? null : ok(v), t }), oku = amountOf(c);
+  const net = num(y.net), two = net !== null && num(p?.net) !== null, neat = q(two ? "最終利益が2年続けて黒字" : "最終利益が黒字", net, (v) => v > 0 && (!two || p.net > 0), net === null ? "" : `${two ? `${oku(p.net)} → ` : ""}${oku(net)}`);
+  const fi = finance(c);
+  if (fi) return [neat, q("自己資本が前の年より減っていない", fi.grow, (v) => v >= 0, fi.grow === null ? "" : `前の年から${signed(fi.grow)}`), ...(fi.ruled ? [q(`国の最低ライン（${fi.rule.min}%）を超えている`, fi.now("ratio"), (v) => v >= fi.rule.min, pct(fi.now("ratio")))] : [])];
+  const x = checks(c), months = num(y.cash) !== null && y.revenue > 0 ? y.cash / (y.revenue / 12) : null, kept = x[3];
+  return [q(`${y.profitName || "営業利益"}が黒字`, num(y.profit), (v) => v > 0, oku(num(y.profit))), q("自己資本比率が30%以上", x[1].v, (v) => v >= 30, x[1].text), q("本業で現金が増えている", num(y.cfo), (v) => v > 0, `営業キャッシュフロー ${oku(num(y.cfo))}`), neat,
+    q("現金が売上の1か月分以上ある", months, (v) => v >= 1, months === null ? "" : `${oku(y.cash)}、${months.toFixed(1)}か月分`), ...(kept && kept.v !== null ? [q("利益剰余金が総資産の30%以上", kept.v, (v) => v >= 30, kept.text)] : [])];
 }
 function src(o, n) {
   const s = list(o?.sources)[n - 1];
@@ -364,7 +390,23 @@ function src(o, n) {
 }
 const points = (o, items) => `<ul>${items.map((x) => `<li><b>${esc(x.t || x.name)}</b>${esc(x.why || x.diff || x.v || "")}${src(o, x.src)}</li>`).join("")}</ul>`;
 const block = (title, body, empty = "見つかりませんでした。") => `<div><h3>${title}</h3>${body || `<p class="mute">${empty}</p>`}</div>`;
-const last = (c) => list(c.biz?.finance).filter((y) => number(y.revenue) !== null).sort((a, b) => a.year - b.year);
+// Yearly results, oldest first. Official full-year results (fs.js, kessan tanshin via J-Quants) win over what the search found.
+// profit is operating profit; where the company does not report one it is ordinary or net profit for every year, and profitName says so.
+function last(c) {
+  const by = new Map(), code = codeOf(c), fs = list(self.FS?.[code]), foreign = fs.length && c.biz?.currency && c.biz.currency !== "JPY", bank = isBank(c);
+  for (const y of foreign ? [] : list(c.biz?.finance)) if (number(y.revenue) !== null && number(y.year) !== null) by.set(+y.year, { year: +y.year, revenue: number(y.revenue), [bank ? "ord" : "op"]: number(y.profit), net: number(y.net), assets: number(y.assets), equity_ratio: number(y.equity_ratio), retained: number(y.retained), cfo: number(y.cfo), cash: number(y.cash) });
+  for (const [year, revenue, op, ord, net, assets, equity, equity_ratio, cfo, cash, end] of fs) {
+    const o = { year, revenue, op, ord, net, assets, equity, equity_ratio, cfo, cash, end, official: true };
+    by.set(year, { ...by.get(year), ...Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null)) });
+  }
+  const ys = [...by.values()].filter((y) => number(y.revenue) !== null || y.official).sort((a, b) => a.year - b.year).slice(-5), end = ys.at(-1), b = obj(c.biz?.balance);
+  if (end && b && !foreign) { // the balance sheet found separately belongs to the newest year the search saw
+    const y = ys.find((x) => x.year === Math.max(...list(c.biz.finance).map((f) => +f.year || 0)));
+    if (y) for (const k of ["assets", "equity_ratio", "retained"]) y[k] = y[k] ?? number(b[k]);
+  }
+  const key = end ? ["op", "ord", "net"].find((k) => number(end[k]) !== null) || "op" : "op";
+  return ys.map((y) => ({ ...y, profit: number(y[key]), profitName: { op: "営業利益", ord: "経常利益", net: "最終利益" }[key] }));
+}
 function status(c) {
   const all = Object.keys(PARTS), key = (p) => `${c.id}:${p}`, names = (ps) => ps.map((p) => PARTS[p]).join("、");
   const on = all.filter((p) => runs[key(p)]), bad = all.filter((p) => !runs[key(p)] && errors[key(p)]), none = all.filter((p) => !c[p] && !runs[key(p)] && !errors[key(p)]);
@@ -375,15 +417,15 @@ function status(c) {
 }
 function drawTop(c) {
   const oku = amountOf(c);
-  const b = c.biz, fin = last(c);
+  const b = c.biz, fin = last(c).filter((y) => number(y.revenue) !== null);
   const v = verdict(c);
   const busy = Object.keys(PARTS).some((p) => runs[`${c.id}:${p}`]), any = Object.keys(PARTS).some((p) => c[p]);
   const top = Math.max(1, ...fin.map((x) => x.revenue)), st = status(c);
   const name = esc(b?.name || c.name).replace(/株式会社|合同会社|有限会社/, "<small>$&</small>");
   $("top").innerHTML = `<div class="who"><div><h2>${name}</h2><p class="say">${esc(b?.summary || "")}</p></div>
     ${v ? `<div class="judge"><p class="mute">財務の安定性</p><strong class="${v.tone}">${v.w}</strong><p>${esc(v.t)}</p></div>` : ""}
-    <div class="act"><span class="mute">${[b?.industry, c.when && `${c.when}に調査`].filter(Boolean).map(esc).join("、")}</span>${codeOf(c) ? `<a class="pill" href="${buffett(codeOf(c))}" target="_blank" rel="noopener">バフェット・コードで見る</a>` : ""}${any ? `<button data-with="${c.id}">ほかの会社と比べる</button>` : ""}${canSearch && !busy && any ? `<button data-again>調べ直す</button>` : ""}</div></div>
-    <div class="sales card">${b?.note ? `<p class="warn">${esc(b.note)}</p>` : ""}${unclear(c) ? `<p class="warn">海外の会社のようですが、金額が円かドルか確認できていません。「調べ直す」と単位がつきます。</p>` : ""}${st}${fin.length ? `<h3>売上と利益の推移</h3><div class="cols">${fin.map((x, i) => `<div data-say="${attr({ t: `${x.year}年`, v: [["売上", oku(x.revenue)], ...(fin[i - 1]?.revenue > 0 ? [["前の年から", signed((x.revenue / fin[i - 1].revenue - 1) * 100)]] : []), ["営業利益", oku(x.profit)], ...(x.revenue > 0 && number(x.profit) !== null ? [["営業利益率", pct((x.profit / x.revenue) * 100)]] : [])] })}"><div class="t"><b>${oku(x.revenue)}</b><span>利益 ${oku(x.profit)}</span><i style="height:${Math.max(0, (x.revenue / top) * 78)}%"></i></div><span>${esc(x.year)}年</span></div>`).join("")}</div><p class="mute">${esc(b.finance_note)}${src(b, b.finance_src)}</p>` : st ? "" : `<p class="mute">業績の数字は見つかりませんでした。</p>`}</div>`;
+    <div class="act">${b?.industry || c.when ? `<span class="mute">${[b?.industry, c.when && `${c.when}に調査`].filter(Boolean).map(esc).join("、")}</span>` : ""}${codeOf(c) ? `<a class="pill" href="${buffett(codeOf(c))}" target="_blank" rel="noopener">バフェット・コードで見る</a>` : ""}${any ? `<button data-with="${c.id}">ほかの会社と比べる</button>` : ""}${canSearch && !busy && any ? `<button data-again>調べ直す</button>` : ""}</div></div>
+    <div class="sales card">${b?.note ? `<p class="warn">${esc(b.note)}</p>` : ""}${unclear(c) ? `<p class="warn">海外の会社のようですが、金額が円かドルか確認できていません。「調べ直す」と単位がつきます。</p>` : ""}${st}${fin.length ? `<h3>売上と利益の推移</h3><div class="cols">${fin.map((x, i) => `<div data-say="${attr({ t: `${x.year}年`, v: [["売上", oku(x.revenue)], ...(fin[i - 1]?.revenue > 0 ? [["前の年から", signed((x.revenue / fin[i - 1].revenue - 1) * 100)]] : []), [x.profitName, oku(x.profit)], ...(x.revenue > 0 && number(x.profit) !== null ? [[`${x.profitName}率`, pct((x.profit / x.revenue) * 100)]] : [])] })}"><div class="t"><b>${oku(x.revenue)}</b><span>利益 ${oku(x.profit)}</span><i style="height:${Math.max(0, (x.revenue / top) * 78)}%"></i></div><span>${esc(x.year)}年</span></div>`).join("")}</div><p class="mute">${esc(b?.finance_note)}${src(b, b?.finance_src)}</p>` : st ? "" : `<p class="mute">業績の数字は見つかりませんでした。</p>`}</div>`;
 }
 // ---------- values under the pointer ----------
 // A chart carries data-tip: [{x: percent across, t: title, v: [[name, value, colour]]}]; a single mark carries data-say: {t, v}.
@@ -531,12 +573,7 @@ function topics(c, part) {
 const yearly = (items, f) => list(items).map((x) => ({ x: Number(x.year), y: f(x) })).filter((p) => p.x > 1900 && number(p.y) !== null).sort((a, b) => a.x - b.x).filter((p, i, a) => p.x !== a[i + 1]?.x).slice(-6);
 const TRENDS = { tenure: (c) => yearly(c.job?.tenure_trend, (x) => number(x.v)), job: (c) => yearly(c.job?.salary_trend, (x) => number(x.v)), deep: (c) => yearly(c.deep?.trend, (x) => number(x.v)), sel: (c) => yearly(c.sel?.trend, (x) => number(x.v)) };
 // Yearly history of the three safety figures, in the order of checks().
-function history(c) {
-  const fi = finance(c); if (fi) return ["roe", "ratio", "third"].map((k) => yearly(fi.ys, (y) => number(y[k])));
-  const fin = last(c), b = obj(c.biz?.balance) || {}, end = fin.at(-1)?.year;
-  const per = (a, n) => (number(a) !== null && n > 0 ? (a / n) * 100 : null);
-  return [yearly(fin, (x) => per(x.profit, x.revenue)), yearly(fin, (x) => number(x.equity_ratio) ?? (x.year === end ? number(b.equity_ratio) : null)), yearly(fin, (x) => per(x.retained, x.assets) ?? (x.year === end ? per(b.retained, b.assets) : null))];
-}
+const history = (c) => checks(c).map((x) => x.hist);
 // Small line chart built from spans, so that it may sit inside a button. goal draws a dashed line; say labels every point.
 function line(ps, { goal = null, say = null, fmt = say || String, point = false } = {}) {
   const ys = [...ps.map((p) => p.y), ...(goal === null ? [] : [goal])], lo = Math.min(...ys), hi = Math.max(...ys), pad = (hi - lo || Math.abs(hi) || 1) * 0.12;
@@ -557,10 +594,10 @@ function figures(c) {
   const text = (o, max = 14) => { const v = String(o?.v || "").replace(/（.*$/, "").trim(); return v && v.length <= max ? v : ""; };
   const man = (v) => `${Math.round(v).toLocaleString("ja-JP")}万円`, sold = yearly(fin, (x) => x.revenue), made = yearly(fin, (x) => number(x.profit)), hires = TRENDS.sel(c), pay = TRENDS.job(c);
   const rise = (p) => (p.length > 1 && p[0].y > 0 ? `${p[0].x}年から${signed((p.at(-1).y / p[0].y - 1) * 100)}` : "");
-  const safe = ch.map((x, i) => ({ k: x.t, v: x.v === null ? "" : x.text, s: x.say, ps: past[i], fmt: pct, good: x.good }));
+  const safe = ch.map((x, i) => ({ k: x.t === "営業キャッシュフロー" ? "営業CF÷売上" : x.t, v: x.v === null ? "" : x.text, s: x.say, ps: past[i], fmt: pct, good: x.good }));
   return [
-    ["稼ぐ力", [{ k: "売上", v: y ? oku(y.revenue) : "", s: rise(sold) || (y ? `${y.year}年` : ""), ps: sold, fmt: oku, top: 1 }, { k: c.biz?.balance?.bank === true ? "利益" : "営業利益", v: y && number(y.profit) !== null ? oku(y.profit) : "", s: rise(made) || (y ? `${y.year}年` : ""), ps: made, fmt: oku, top: 1 }, safe[0]]],
-    ["財務の安定性", [safe[1], safe[2]]],
+    ["稼ぐ力", [{ k: "売上", v: y ? oku(y.revenue) : "", s: rise(sold) || (y ? `${y.year}年` : ""), ps: sold, fmt: oku, top: 1 }, { k: y?.profitName || "営業利益", v: y && number(y.profit) !== null ? oku(y.profit) : "", s: rise(made) || (y ? `${y.year}年` : ""), ps: made, fmt: oku, top: 1 }, safe[0]]],
+    ["財務の安定性", safe.slice(1)],
     ["株", [{ k: "株価", v: ps.length ? yen(ps.at(-1).y) : "", s: up === null ? "" : `${md(ps[0].x)}から${signed(up)}`, top: 1 }, ...["cap", "per", "pbr", "roe", "yield"].map((k) => ({ k: STATS[k].replace(/（.*/, ""), v: text(st[k]), s: st[k]?.asof, top: k === "cap" || k === "per" || k === "yield" }))]],
     ["働く", [{ k: "平均年収", v: text(w.salary) || (pay.length ? man(pay.at(-1).y) : ""), s: rise(pay) || w.salary?.asof, ps: pay, fmt: man, top: 1 }, ...["starter", "overtime", "leave", "tenure", "age", "turnover", "headcount"].map((k) => ({ k: WORK[k], v: text(w[k]), s: w[k]?.asof, top: k === "overtime" || k === "tenure" })), { k: "年間休日", v: text(f.holiday), s: f.holiday?.asof, top: 1 }, { k: "新卒採用", v: hires.length ? `${hires.at(-1).y}人` : text(c.sel?.facts?.number), s: hires.length ? `${hires.at(-1).x}年入社` : c.sel?.facts?.number?.asof, ps: hires, fmt: (v) => `${v}人` }]],
     ["この会社ならでは", list(c.deep?.figures).map((x) => ({ k: x.t, v: text(x, 18), s: x.why, src: src(c.deep, x.src) }))],
@@ -574,28 +611,25 @@ const figure = (x) => `<span class="fig"><span class="k">${esc(x.k)}</span><stro
 // ---------- financial stability, in the order taught at the Rakumachi seminar: three figures first, then what is behind them ----------
 // One word and the reason, from the three figures only. Only a guideline: it never says that a company is safe to rely on.
 function verdict(c) {
-  if (!c.biz) return null;
-  const x = checks(c), [m, e, k] = x.map((y) => y.v), low = x.filter((y, i) => i && y.v !== null && y.v < 30).map((y) => y.t), gone = x.filter((y) => y.v === null).map((y) => y.t);
-  const fi = finance(c);
+  const ys = last(c); if (!c.biz && !ys.length) return null;
+  const t = tests(c), on = t.filter((x) => x.ok !== null), fail = on.filter((x) => !x.ok), fi = finance(c), y = ys.at(-1) || {}, p = ys.at(-2) || {};
+  const gone = t.length - on.length, score = `決算書のチェック${on.length}項目のうち、${on.length - fail.length}項目をクリアしています。${gone ? `残り${gone}項目は数字がまだ見つかっていません。` : ""}`, miss = fail.length ? `クリアしていないのは「${fail.map((x) => x.k).join("」「")}」です。` : "";
   if (fi) {
-    const u = fi.rule, n = x[1], poor = [x[0].v < 0 && x[0].v !== null && "最終赤字です", x[2].tone === "low" && (fi.f.kind === "bank" ? "返ってこないおそれのある貸出が多めです" : "保険の本業が赤字です")].filter(Boolean).join("。");
-    if (fi.f.kind === "other") return { w: "同業と比べる", tone: "", t: `リースやカードの会社には、国が決めた共通の最低ラインがありません。${poor ? `${poor}。` : ""}同業の会社と並べて見てください。` };
-    if (n.v === null || !u) return { w: "数字が足りない", tone: "", t: "損に耐える力を示す比率か、その基準の種類が見つからないので、まだ判断できません。" };
-    const line = `${u.t.replace(/（.*/, "")}は${n.text}で、国の最低ライン${u.min}%`;
-    if (n.v < u.min) return { w: "注意", tone: "bad", t: `${line}を下回っています。理由と立て直しの計画を確かめてください。` };
-    if (n.v < u.thin) return { w: "一部注意", tone: "low", t: `${line}は超えていますが、余裕は少なめです。${poor ? `${poor}。` : ""}` };
-    if (poor) return { w: "一部注意", tone: "low", t: `${line}を余裕をもって超えています。ただし、${poor}。` };
-    return { w: "安定", tone: "good", t: `${line}を余裕をもって超えています。${x[0].v === null ? "" : x[0].v >= 8 ? "稼ぐ力も目安以上です。" : "稼ぐ力（ROE）は目安の8%より低めです。"}` };
+    const x = checks(c), more = fi.ruled ? "" : fi.f.kind === "other" ? "" : "国が決めた健全性の比率はまだ確かめていません。「更新する」で調べられます。";
+    if (on.length < 2 && !fi.ruled) return { w: "数字が足りない", tone: "", t: "決算書の数字がまだ足りません。「更新する」で調べてください。" };
+    if ((fi.ruled && x[1].tone === "bad") || (number(y.net) < 0 && number(p.net) < 0)) return { w: "注意", tone: "bad", t: score + miss };
+    const thin = fi.ruled && x[1].tone === "low" ? "国の最低ラインは超えていますが、余裕は少なめです。" : "", poor = x[2].tone === "low" ? `${x[2].t}が${x[2].text}で、${x[2].say}です。` : "";
+    return fail.length || thin || poor ? { w: "一部注意", tone: "low", t: score + miss + thin + poor + more } : { w: "安定", tone: "good", t: score + more };
   }
-  if (c.biz.balance?.bank === true) return { w: "目安の対象外", tone: "", t: "お金を預かる商売なので、30%の目安では判断できません。「更新する」で、金融の会社用の判定が出ます。" };
-  if (gone.length === 3) return { w: "数字が足りない", tone: "", t: "3つの数字が見つかりませんでした。「会社名 決算公告」でも探してみてください。" };
-  const bad = [m < 0 && m !== null && "本業が赤字です", e < 0 && e !== null && "借金が財産より多い状態です", k < 0 && k !== null && "これまでの蓄えがマイナスです"].filter(Boolean);
-  if (bad.length === 1 && k < 0 && m >= 10) return { w: "一部注意", tone: "low", t: "蓄えはマイナスですが、本業では優良の目安（10%）以上に稼いでいます。自社株買いなど株主への還元で減ったのか、過去の赤字なのかを確かめてください。" };
-  if (bad.length) return { w: "注意", tone: "bad", t: `${bad.join("。")}。一時的なものか、下の「中身の4点」で理由を確かめてください。` };
-  if (low.length) return { w: "一部注意", tone: "low", t: `${low.join("と")}が、目安の30%に届いていません。${gone.length ? `${gone.join("と")}は見つかりませんでした。` : ""}` };
-  if (e === null || k === null) return { w: "数字が足りない", tone: "", t: `${gone.join("と")}が見つからないので、まだ判断できません。` };
-  return { w: "安定", tone: "good", t: `自己資本比率も利益剰余金も、目安の30%を超えています。${m === null ? "営業利益率は見つかりませんでした。" : m >= 10 ? "本業で稼ぐ力も優良の目安（10%）以上です。" : m >= 5 ? "本業で稼ぐ力は平均なみです。" : "ただし、本業で稼ぐ力は平均（5〜6%）より低めです。"}` };
+  const ratio = number(y.equity_ratio), kept = checks(c)[3]?.v ?? null;
+  if (ratio === null || on.length < 3) return { w: "数字が足りない", tone: "", t: `${t.filter((x) => x.ok === null).map((x) => x.k).join("、")}が、まだ確かめられていません。「更新する」で決算書を探し直します。` };
+  const heavy = ratio < 10 ? `自己資本比率が${pct(ratio)}とかなり低く、借金への頼り方が大きめです。` : "";
+  const back = kept !== null && kept < 0 && number(y.net) > 0 ? "利益は出ているので、蓄えのマイナスは自社株買いなど株主への還元のためかもしれません。" : "";
+  if (ratio < 10 || (number(y.profit) < 0 && number(y.cfo) < 0) || (number(y.net) < 0 && number(p.net) < 0) || fail.length * 2 > on.length) return { w: "注意", tone: "bad", t: score + miss + heavy + back };
+  const minor = (x) => /^現金が|^利益剰余金/.test(x.k); // one of these alone does not spoil an otherwise sound company
+  return fail.length > 1 || fail.some((x) => !minor(x)) || (kept !== null && kept < 0) ? { w: "一部注意", tone: "low", t: score + miss + back } : { w: "安定", tone: "good", t: score + miss };
 }
+const quiz = (c, tag = "span") => `<${tag} class="quiz">${tests(c).map((x) => `<span class="${x.ok === null ? "" : x.ok ? "yes" : "no"}"><i aria-label="${x.ok === null ? "不明" : x.ok ? "クリア" : "クリアしていない"}">${x.ok === null ? "？" : x.ok ? "✓" : "!"}</i><span><b>${esc(x.k)}</b><small>${x.ok === null ? "数字が見つかっていません" : esc(x.t)}</small></span></span>`).join("")}</${tag}>`;
 const chip = (v, more = "") => (v ? `<span class="vd ${v.tone}">${v.w}${more}</span>` : "");
 // The guideline drawn as steps, with a pin at this company's figure.
 function band({ v, max, at, flip }) {
@@ -603,28 +637,17 @@ function band({ v, max, at, flip }) {
   const X = (n) => Math.min(100, Math.max(0, (n / max) * 100)), cut = [0, ...at.map((a) => a[0]), max], n = cut.length - 1;
   return `<span class="bandbar" aria-hidden="true"><span class="bb">${cut.slice(1).map((x, j) => `<i style="width:${X(x) - X(cut[j])}%;--s:${n < 2 ? 8 : 10 + Math.round(((flip ? n - 1 - j : j) * 50) / (n - 1))}%"></i>`).join("")}${v === null ? "" : `<s style="left:${X(v)}%"></s>`}</span><span class="bt">${at.map(([x, t]) => (t ? `<span ${X(x) > 72 ? `class="r" style="right:${100 - X(x)}%"` : `style="left:${X(x)}%"`}>${x}%<br>${t}</span>` : "")).join("")}</span></span>`;
 }
-function plain(c, i) { // the figure in everyday words
-  const oku = amountOf(c), u = unitOf(c);
-  const x = checks(c)[i], b = obj(c.biz?.balance) || {}, y = last(c).at(-1); if (x.v === null) return "見つかりませんでした。";
-  const n = (v) => Math.abs(v).toFixed(1).replace(/\.0$/, ""), fi = finance(c);
-  if (fi && i === 0) return x.v >= 0 ? `株主のお金100${u}で、1年に${n(x.v)}${u}の利益を出しています。` : `株主のお金100${u}に対して、1年で${n(x.v)}${u}の赤字です。`;
-  if (fi && i === 1) return fi.f.kind === "bank" ? `リスクのある資産100${u}に対して、損に耐えるお金が${n(x.v)}${u}あります。` : fi.rule === RULE.esr ? `200年に1度ほどの大きな損に備える額の、${n(x.v / 100)}倍の余力があります。` : fi.rule === RULE.smr ? "大災害などに備える余力です。2026年3月期からは新しい基準（ESR）に変わりました。" : fi.rule ? `想定されるリスクの額の、${n(x.v / 100)}倍の余力があります。` : "どの基準の比率か確認できていません。";
-  if (fi) return fi.f.kind === "bank" ? `貸したお金100${u}のうち、${n(x.v)}${u}が返ってこないおそれのあるお金です。` : x.t === "コンバインドレシオ" ? `保険料100${u}に対して、保険金と経費に${n(x.v)}${u}かかっています。` : `会社の財産100${u}のうち、${n(x.v)}${u}が返さなくてよいお金です。`;
-  return i === 0 ? (x.v >= 0 ? `100${u}売ると、本業の利益が${n(x.v)}${u}残ります。` : `100${u}売るごとに、本業で${n(x.v)}${u}の赤字です。`)
-    : i === 1 ? (x.v >= 0 ? `会社の財産100${u}のうち、${n(x.v)}${u}が返さなくてよいお金です。` : "財産を全部売っても、借金を返しきれない状態です。")
-    : x.v >= 0 ? `総資産${oku(b.assets)}のうち、${oku(b.retained)}がこれまでの儲けの蓄えです。` : `${oku(Math.abs(b.retained))}のマイナスです。赤字の積み重ねか、自社株買いなど株主への大きな還元が考えられます。`;
-}
 const drift = (ps) => { if (ps.length < 2) return ""; const d = ps.at(-1).y - ps[0].y; return `${ps[0].x}年から${d >= 0 ? "+" : ""}${d.toFixed(1)}ポイント`; };
 // The four things behind the figures. big is the short answer, t the facts.
 function behind(c) {
-  const b = c.biz || {}, j = c.job, redo = "「調べ直す」で出ます", none = "見つかりませんでした";
+  const b = c.biz || {}, j = c.job, redo = c.biz ? "「調べ直す」で出ます" : "「調べる」を押すと出ます", none = c.biz ? "見つかりませんでした" : "まだ調べていません";
   const top2 = number(b.clients?.top2), seg = list(b.segments).filter((x) => number(x.share) > 0).sort((x, y) => y.share - x.share), ten = TRENDS.tenure(c), now = j?.work?.tenure;
   const red = last(c).some((y) => number(y.profit) !== null && y.profit < 0), d = ten.length > 1 ? ten.at(-1).y - ten[0].y : null;
   return [
     { k: "売上の偏り", q: "少ない客に頼りすぎていないか", big: top2 !== null ? `上位2社で${top2}%` : b.clients?.t ? "下の説明を確認" : none, t: b.clients?.t || ("clients" in b ? "" : redo), tone: top2 === null ? "" : top2 >= 50 ? "low" : "good", say: top2 === null ? "" : top2 >= 50 ? "2社で半分以上" : "2社で半分未満", src: src(b, b.clients?.src) },
     { k: "赤字や減益の理由", q: "一時的なら、慌てなくていい", big: b.loss?.t ? (b.loss.once === true ? "一時的な理由" : b.loss.once === false ? "本業の不振" : "理由は要確認") : red ? "赤字の年がある" : "loss" in b ? "大きな赤字は見つからず" : none, t: b.loss?.t || ("loss" in b ? "" : redo), tone: b.loss?.t ? (b.loss.once === true ? "good" : b.loss.once === false ? "bad" : "low") : red ? "low" : "", say: "", src: src(b, b.loss?.src) },
     { k: "事業の広げ方", q: "広げすぎも、1本頼みも中身しだい", big: seg.length ? `${list(b.segments).length}事業、最大は${seg[0].share}%` : b.focus?.t ? "下の説明を確認" : none, t: b.focus?.t || ("focus" in b ? "" : redo), tone: "", say: "", src: src(b, b.focus?.src) },
-    { k: "勤続年数の変化", q: "今の数字より、前からの変化を見る", big: ten.length ? `${ten.at(-1).y}年` : now?.v ? String(now.v).replace(/（.*$/, "") : j ? none : "まだ調べていません", t: d !== null ? `${ten[0].x}年の${ten[0].y}年から${d >= 0 ? "+" : ""}${d.toFixed(1)}年` : /（/.test(now?.v || "") ? String(now.v) : j && ten.length < 2 ? "前の年の数字は見つかっていません" : "", tone: d === null ? "" : d <= -1 ? "low" : d >= 1 ? "good" : "", say: d === null ? "" : d <= -1 ? "短くなった" : d >= 1 ? "長くなった" : "ほぼ横ばい", src: src(j, now?.src), ps: ten },
+    { k: "勤続年数の変化", q: "今の数字より、前からの変化を見る", big: ten.length ? `${ten.at(-1).y}年` : now?.v ? String(now.v).replace(/（.*$/, "") : j ? "見つかりませんでした" : "まだ調べていません", t: d !== null ? `${ten[0].x}年の${ten[0].y}年から${d >= 0 ? "+" : ""}${d.toFixed(1)}年` : /（/.test(now?.v || "") ? String(now.v) : j && ten.length < 2 ? "前の年の数字は見つかっていません" : "", tone: d === null ? "" : d <= -1 ? "low" : d >= 1 ? "good" : "", say: d === null ? "" : d <= -1 ? "短くなった" : d >= 1 ? "長くなった" : "ほぼ横ばい", src: src(j, now?.src), ps: ten },
   ];
 }
 function headline(c, id) {
@@ -639,7 +662,7 @@ function headline(c, id) {
   if (id === "s-safe") {
     const x = checks(c), v = verdict(c), past = history(c);
     return { text: "", lead: v?.t, art: `<span class="diag"><span class="dx">${x.map((y, i) => `<span class="d1"><span class="dh"><span><b>${y.t}</b><small>${y.what}</small></span><span class="vd ${y.tone}">${y.say}</span></span><strong>${y.text}</strong>${band(y)}${past[i].length > 1 ? `<span class="dl">${line(past[i], { fmt: pct, point: true })}<span class="k">${drift(past[i])}</span></span>` : ""}</span>`).join("")}</span>
-      <span class="d4">${behind(c).map((y) => `<span><span class="k">${y.k}</span><b class="${y.tone}">${esc(y.big)}</b>${y.say || y.t ? `<small>${esc(y.say || y.t)}</small>` : ""}</span>`).join("")}</span></span>` };
+      ${quiz(c)}<span class="d4">${behind(c).map((y) => `<span><span class="k">${y.k}</span><b class="${y.tone}">${esc(y.big)}</b>${y.say || y.t ? `<small>${esc(y.say || y.t)}</small>` : ""}</span>`).join("")}</span></span>` };
   }
   if (id === "s-inv") {
     const v = c.inv || {}, ps = prices(c), up = change(ps), end = ps.at(-1);
@@ -671,21 +694,23 @@ function drawReport(c) {
   const figs = figures(c).map(([g, l]) => `<div class="card" style="flex:${l.length} ${l.length} ${Math.min(6, l.length) * 168 + 64}px"><h3>${g}</h3><div class="figs">${l.map((x) => `<div class="fig"><span class="k">${esc(x.k)}</span><strong>${esc(x.v)}</strong><span class="n ${x.good ? "ok" : ""}">${esc(x.s || "")}</span>${x.src || ""}${mini(x)}</div>`).join("")}</div></div>`).join("");
   if (d) part("s-must", "要点", [list(d.must).length && `<div class="lead">${points(d, list(d.must))}</div>`, list(d.terms).length && block("知っておく言葉", points(d, list(d.terms)))].filter(Boolean));
   if (figs || body["s-must"]) body["s-must"] = (body["s-must"] || "") + `<div class="groups">${figs}</div>`;
-  if (b) {
-    const fi = finance(c), bank = b.balance?.bank === true, past = history(c), code = codeOf(c), fin = last(c), x = checks(c), cell = (v, f) => (v === null || v === undefined ? "–" : f(v)), at = (i, y) => past[i].find((p) => p.x === Number(y))?.y ?? null;
-    const share = (y) => cell(at(0, y.year), pct), rowsOf = [["売上", (y) => cell(number(y.revenue), oku)], [bank ? "利益" : "営業利益", (y) => cell(number(y.profit), oku)], [bank ? "" : "営業利益率", share], ["総資産", (y) => cell(number(y.assets), oku)], [fi ? "" : "自己資本比率", (y) => cell(at(1, y.year), pct)], ["利益剰余金", (y) => cell(number(y.retained), oku)], [fi ? "" : "利益剰余金の割合", (y) => cell(at(2, y.year), pct)], ...(fi ? x.map((v, i) => [v.t, (y) => cell(at(i, y.year), pct)]) : [])].filter(([t, f]) => t && fin.some((y) => f(y) !== "–"));
-    body["s-safe"] = `<h3 class="step"><i>1</i>まず3つの数字を見る</h3>
-      <div class="three">${x.map((y, i) => `<div class="card"><div class="dh"><span><b>${y.t}</b><small>${y.what}</small></span><span class="vd ${y.tone}">${y.say}</span></div><strong>${y.v === null ? "–" : `${y.v.toFixed(1)}<small>%</small>`}</strong>${band(y)}<p>${plain(c, i)}</p>${past[i].length > 1 ? `<div>${line(past[i], { goal: y.goal, say: (v) => v.toFixed(1), fmt: pct, point: true })}<p class="mute">${drift(past[i])}</p></div>` : `<p class="mute">過去の数字は、見つかっていれば「更新する」で折れ線になります。</p>`}</div>`).join("")}</div>
-      <p class="mute">${fi ? `金融の会社なので、30%の目安ではなく金融用の基準で見ています。最低ラインは国のルール、ROEの8%は企業の目標としてよく使われる線です。${fi.rule === RULE.intl ? "「余裕」の線の10.5%は、最低ラインに国際ルールの上乗せ分2.5%を足したものです。" : fi.rule === RULE.securities ? "「余裕」の線の140%は、下回ると国への届け出が必要になる線です。" : fi.rule ? `「余裕」の線の${fi.rule.thin}%は、このツールで決めた目安です。` : ""}${fi.f.kind === "bank" ? "不良債権比率の3%も、このツールで決めた目安です。" : ""}` : bank ? "" : "点線が目安です（営業利益率は10%、ほかの2つは30%）。商社や小売のように、もともと利益率が低い業界もあるので、同業どうしで比べてください。"}${esc((fi ? fi.f.asof : b.balance?.asof) || "")}${src(b, fi ? fi.f.src : b.balance?.src)}</p>
-      <h3 class="step"><i>2</i>次に中身の4点を見る</h3>
+  if (b || last(c).length) {
+    const b = c.biz || {}, fi = finance(c), bank = isBank(c), past = history(c), code = codeOf(c), fin = last(c), x = checks(c), cell = (v, f) => (v === null || v === undefined ? "–" : f(v));
+    const rowsOf = [["売上", "revenue", oku], [fin.at(-1)?.profitName || "営業利益", "profit", oku], ["最終利益", "net", oku], ["総資産", "assets", oku], ["自己資本比率", "equity_ratio", pct], ["利益剰余金", "retained", oku], ["営業キャッシュフロー", "cfo", oku], ["現金", "cash", oku]].filter(([t], i, a) => a.findIndex((r) => r[0] === t) === i).map(([t, k, f]) => [t, (y) => cell(number(y[k]), f)]).concat(x.filter((v) => !/^自己資本比率$/.test(v.t)).map((v) => [v.t === "営業キャッシュフロー" ? "営業キャッシュフロー÷売上" : v.t, (y) => cell(v.hist.find((p) => p.x === y.year)?.y, pct)])).filter(([, f]) => fin.some((y) => f(y) !== "–"));
+    body["s-safe"] = `<h3 class="step"><i>1</i>決算書だけでわかるチェック</h3>
+      <div class="card">${quiz(c, "div")}<p class="mute">${last(c).at(-1)?.official ? `${esc(last(c).at(-1).end.replace(/-0?/, "年"))}月期の決算短信の数字（J-Quants）で見ています。` : esc(b?.finance_note || "")}</p></div>
+      <h3 class="step"><i>2</i>${x.length > 3 ? "4つ" : "3つ"}の数字を見る</h3>
+      <div class="three">${x.map((y, i) => `<div class="card"><div class="dh"><span><b>${y.t}</b><small>${y.what}</small></span><span class="vd ${y.tone}">${y.say}</span></div><strong>${y.v === null ? "–" : `${y.v.toFixed(1)}<small>%</small>`}</strong>${band(y)}<p>${y.plain}</p>${past[i].length > 1 ? `<div>${line(past[i], { goal: y.goal, say: (v) => v.toFixed(1), fmt: pct, point: true })}<p class="mute">${drift(past[i])}</p></div>` : `<p class="mute">過去の数字は、見つかっていれば「更新する」で折れ線になります。</p>`}</div>`).join("")}</div>
+      <p class="mute">${fi ? `金融の会社なので、30%の目安ではなく金融用の基準で見ています。${fi.ruled ? "最低ラインは国のルールです。" : ""}ROEの8%は企業の目標としてよく使われる線です。${!fi.ruled ? "" : fi.rule === RULE.intl ? "「余裕」の線の10.5%は、最低ラインに国際ルールの上乗せ分2.5%を足したものです。" : fi.rule === RULE.securities ? "「余裕」の線の140%は、下回ると国への届け出が必要になる線です。" : `「余裕」の線の${fi.rule.thin}%は、このツールで決めた目安です。`}${x[2].t === "不良債権比率" ? "不良債権比率の3%も、このツールで決めた目安です。" : ""}` : bank ? "" : "点線が目安です（営業利益率は10%、自己資本比率と利益剰余金は30%、現金は0%より上）。商社や小売のように、もともと利益率が低い業界もあるので、同業どうしで比べてください。"}${esc((fi ? fi.f.asof : b.balance?.asof) || "")}${src(b, fi ? fi.f.src : b.balance?.src)}</p>
+      <h3 class="step"><i>3</i>中身の4点を見る</h3>
       <div class="four">${behind(c).map((y) => `<div class="card"><div class="dh"><span><b>${y.k}</b><small>${y.q}</small></span>${y.say ? `<span class="vd ${y.tone}">${y.say}</span>` : ""}</div><strong class="${y.say ? "" : y.tone}">${esc(y.big)}</strong>${y.t ? `<p>${esc(y.t)}${y.src}</p>` : ""}${y.ps?.length > 1 ? line(y.ps, { say: (v) => v.toFixed(1), fmt: (v) => `${v}年` }) : ""}</div>`).join("")}</div>
-      ${fin.length > 1 ? `<h3 class="step"><i>3</i>年ごとの数字で確かめる</h3><div class="card scroll"><table><thead><tr><th class="name"></th>${fin.map((y) => `<th scope="col">${esc(y.year)}年</th>`).join("")}</tr></thead><tbody>${rowsOf.map(([t, f]) => `<tr><th class="name" scope="row">${t}</th>${fin.map((y) => `<td>${f(y)}</td>`).join("")}</tr>`).join("")}</tbody></table><p class="mute">${esc(b.finance_note || "")}${src(b, b.finance_src)}</p></div>` : ""}
-      <div class="card"><h3>自分の目で確かめる</h3><div class="act"><a class="pill2" href="${buffett(code)}" target="_blank" rel="noopener">バフェット・コード</a><a class="pill2" href="https://disclosure2.edinet-fsa.go.jp/" target="_blank" rel="noopener">有価証券報告書を探す（EDINET）</a><a class="pill2" href="https://www.google.com/search?q=${encodeURIComponent(`${label(c)} 決算公告`)}" target="_blank" rel="noopener">「決算公告」で検索</a></div><p class="mute">有名な会社でも、この数字を見るまでは安心しないのが基本です。${fi ? "判定は国の最低ラインなどに当てはめただけで、" : "判定は楽待のセミナーで教わった目安に当てはめただけで、"}倒産しないことを保証するものではありません。</p></div>`;
+      ${fin.length ? `<h3 class="step"><i>4</i>年ごとの数字で確かめる</h3><div class="card scroll"><table><thead><tr><th class="name"></th>${fin.map((y) => `<th scope="col">${esc(y.year)}年</th>`).join("")}</tr></thead><tbody>${rowsOf.map(([t, f]) => `<tr><th class="name" scope="row">${t}</th>${fin.map((y) => `<td>${f(y)}</td>`).join("")}</tr>`).join("")}</tbody></table><p class="mute">${esc(b?.finance_note || "")}${src(b, b?.finance_src)}</p></div>` : ""}
+      <div class="card"><h3>自分の目で確かめる</h3><div class="act"><a class="pill2" href="${buffett(code)}" target="_blank" rel="noopener">バフェット・コード</a><a class="pill2" href="https://disclosure2.edinet-fsa.go.jp/" target="_blank" rel="noopener">有価証券報告書を探す（EDINET）</a><a class="pill2" href="https://www.google.com/search?q=${encodeURIComponent(`${label(c)} 決算公告`)}" target="_blank" rel="noopener">「決算公告」で検索</a></div><p class="mute">有名な会社でも、この数字を見るまでは安心しないのが基本です。${fi ? "判定は決算書の数字を基準に当てはめただけで、" : "判定は決算書の数字を、楽待のセミナーで教わった目安などに当てはめただけで、"}倒産しないことを保証するものではありません。</p></div>`;
   }
   if (c.inv || prices(c).length) body["s-inv"] = drawStock(c);
   if (b) {
     const seg = list(b.segments);
-    part("s-biz", "事業", [`${trendCard("売上の推移", yearly(last(c), (x) => x.revenue), oku)}${trendCard("営業利益の推移", yearly(last(c), (x) => number(x.profit)), oku)}${block("何で稼いでいるか", seg.length && `<ul>${seg.map((s) => `<li class="row"><div><b>${esc(s.name)}</b><em>${number(s.share) === null ? "" : `${s.share}%`}</em></div>${number(s.share) === null ? "" : `<div class="meter"><i style="width:${Math.min(100, Math.max(0, s.share))}%"></i></div>`}<span class="mute">${esc(s.what)}</span></li>`).join("")}</ul>`)}
+    part("s-biz", "事業", [`${trendCard("売上の推移", yearly(last(c), (x) => x.revenue), oku)}${trendCard(`${last(c).at(-1)?.profitName || "営業利益"}の推移`, yearly(last(c), (x) => number(x.profit)), oku)}${block("何で稼いでいるか", seg.length && `<ul>${seg.map((s) => `<li class="row"><div><b>${esc(s.name)}</b><em>${number(s.share) === null ? "" : `${s.share}%`}</em></div>${number(s.share) === null ? "" : `<div class="meter"><i style="width:${Math.min(100, Math.max(0, s.share))}%"></i></div>`}<span class="mute">${esc(s.what)}</span></li>`).join("")}</ul>`)}
       ${block("強み", list(b.strengths).length && points(b, list(b.strengths)))}${block("弱みと課題", list(b.risks).length && points(b, list(b.risks)))}
       ${block("競合との違い", list(b.rivals).length && points(b, list(b.rivals)))}${block("これから力を入れること", b.plan?.t && `<p>${esc(b.plan.t)}${src(b, b.plan.src)}</p>`)}`]);
   }
@@ -741,8 +766,8 @@ function drawCompare() {
   $("vs-hint").textContent = cs.length < 2 ? "2社以上えらぶと比べられます。上の検索欄に会社名を入れると、新しい会社も足せます。" : `${MAX}社まで並べられます。上の検索欄から新しい会社も足せます。`;
   $("vs-body").hidden = cs.length < 2;
   if (cs.length < 2) return;
-  const tests = cs.map(checks);
-  $("vs-safe").innerHTML = `<h3>財務の安定性を比べる</h3><ul class="vsv">${cs.map((c, i) => `<li>${dot(i)}<b>${esc(label(c))}</b>${chip(verdict(c)) || `<span class="mute">まだ調べていません</span>`}</li>`).join("")}</ul>${cs.some((c) => c.biz?.balance?.bank !== true) ? `<div class="vs3">${[0, 1, 2].map((i) => { const std = checks({})[i], on = cs.map((c, n) => ({ c, n, x: tests[n][i] })).filter(({ c }) => c.biz?.balance?.bank !== true), max = Math.max(std.goal * 1.5, ...on.map(({ x }) => x.v || 0)); return `<div><h3>${std.t}</h3>${on.map(({ c, n, x }) => `<div class="vr"><span>${dot(n)}${esc(label(c))}</span><b>${x.text}</b><span class="gauge"><i style="width:${Math.max(0, ((x.v || 0) / max) * 100)}%;background:${HUES[n]}"></i><s style="left:${(std.goal / max) * 100}%"></s></span></div>`).join("")}<p class="mute">線は目安の${std.goal}%</p></div>`; }).join("")}</div>` : ""}${cs.some((c) => c.biz?.balance?.bank === true) ? `<h3>金融の会社（基準が違うので別に見ます）</h3><div class="vs3">${cs.map((c, n) => (c.biz?.balance?.bank !== true ? "" : `<div><b>${dot(n)} ${esc(label(c))}</b>${finance(c) ? tests[n].map((x) => `<div class="vr"><span>${x.t}<br><small class="mute">${x.say}</small></span><b>${x.text}</b></div>`).join("") : `<p class="mute">会社のページの「財務の安定性」で「更新する」を押すと、金融用の数字が出ます。</p>`}</div>`)).join("")}</div>` : ""}`;
+  const all4 = cs.map(checks), cols = [0, 1, 2, 3].filter((i) => i < 3 || cs.some((c, n) => !isBank(c) && number(all4[n][3]?.v ?? null) !== null));
+  $("vs-safe").innerHTML = `<h3>財務の安定性を比べる</h3><ul class="vsv">${cs.map((c, i) => `<li>${dot(i)}<b>${esc(label(c))}</b>${chip(verdict(c)) || `<span class="mute">まだ調べていません</span>`}</li>`).join("")}</ul>${cs.some((c) => !isBank(c)) ? `<div class="vs3">${cols.map((i) => { const std = checks({})[i], on = cs.map((c, n) => ({ c, n, x: all4[n][i] || { v: null, text: "–" } })).filter(({ c }) => !isBank(c)), max = Math.max((std.goal || 10) * 1.5, ...on.map(({ x }) => x.v || 0)); return `<div><h3>${std.t}</h3>${on.map(({ c, n, x }) => `<div class="vr"><span>${dot(n)}${esc(label(c))}${i === 0 && x.t && x.v !== null && x.t !== std.t ? `<small class="mute">（${x.t}）</small>` : ""}</span><b>${x.text}</b><span class="gauge"><i style="width:${Math.max(0, ((x.v || 0) / max) * 100)}%;background:${HUES[n]}"></i><s style="left:${(std.goal / max) * 100}%"></s></span></div>`).join("")}<p class="mute">${std.goal ? `線は目安の${std.goal}%` : "プラスなら、本業で現金が増えています"}</p></div>`; }).join("")}</div>` : ""}${cs.some((c) => isBank(c)) ? `<h3>金融の会社（基準が違うので別に見ます）</h3><div class="vs3">${cs.map((c, n) => (!isBank(c) ? "" : `<div><b>${dot(n)} ${esc(label(c))}</b>${last(c).length || finance(c)?.ruled ? all4[n].map((x) => `<div class="vr"><span>${x.t}<br><small class="mute">${x.say}</small></span><b>${x.text}</b></div>`).join("") : `<p class="mute">会社のページの「財務の安定性」で「更新する」を押すと、金融用の数字が出ます。</p>`}</div>`)).join("")}</div>` : ""}`;
   // Share prices, each set to 100 at the start of the period that every listed company covers.
   const got = cs.map((c, i) => ({ c, i, ps: prices(c) })).filter((x) => x.ps.length > 2), from = Math.max(...got.map((x) => x.ps[0].x));
   const lines = got.map((x) => { const p = x.ps.filter((p) => p.x >= from - 15 * DAY); return { name: label(x.c), i: x.i, color: HUES[x.i], first: p[0], say: (a) => `${signed(a.y - 100)}　${priceOf(x.c)(a.real)}`, pts: p.map((a) => ({ x: a.x, y: (a.y / p[0].y) * 100, real: a.y })) }; }).filter((l) => l.pts.length > 1);
@@ -751,9 +776,9 @@ function drawCompare() {
     <p class="mute">${lines.map((l) => `${esc(l.name)}は${md(l.first.x)}から${md(l.pts.at(-1).x)}`).join("、")}。始まりの株価を100とした動きです。見つかった日だけを結んでいます。</p>` : `<p class="mute">株価がわかる会社が2社そろうと、ここに重ねて表示します。</p>`}${out.length && lines.length > 1 ? `<p class="mute">株価がない会社：${out.map((c) => esc(label(c))).join("、")}</p>` : ""}`;
   const fin = (c) => last(c), stat = (x) => (c) => { const o = c.inv?.stats?.[x]; return o?.v ? `<b>${esc(o.v)}</b>${o.asof ? `<br><span class="mute">${esc(o.asof)}</span>` : ""}` : "–"; };
   const grow = (c) => { const f = fin(c); return f.length > 1 && f[0].revenue > 0 ? { v: (f.at(-1).revenue / f[0].revenue - 1) * 100, t: `${f[0].year}年から${f.at(-1).year}年` } : { v: null }; };
-  const check = (i) => [checks({})[i].t, (c) => { const x = checks(c)[i]; return x.v === null || c.biz?.balance?.bank === true ? "–" : `<b>${x.text}</b><br><span class="mute">${x.say}</span>`; }, (c) => (c.biz?.balance?.bank === true ? null : checks(c)[i].v)];
+  const check = (i) => [checks({})[i].t, (c) => { const x = checks(c)[i]; return !x || x.v === null || isBank(c) ? "–" : `<b>${x.text}</b><br><span class="mute">${x.say}</span>`; }, (c) => (isBank(c) ? null : checks(c)[i]?.v ?? null)];
   const groups = [
-    ["財務と業績", [["売上", (c) => { const y = fin(c).at(-1); return y ? `<b>${amountOf(c)(y.revenue)}</b><br><span class="mute">${esc(y.year)}年</span>` : "–"; }, (c) => (new Set(cs.map(unitOf)).size > 1 ? null : number(fin(c).at(-1)?.revenue))], ["売上の伸び", (c) => { const g = grow(c); return g.v === null ? "–" : `<b>${signed(g.v)}</b><br><span class="mute">${esc(g.t)}</span>`; }], check(0), check(1), check(2)]],
+    ["財務と業績", [["売上", (c) => { const y = fin(c).at(-1); return y ? `<b>${amountOf(c)(y.revenue)}</b><br><span class="mute">${esc(y.year)}年</span>` : "–"; }, (c) => (new Set(cs.map(unitOf)).size > 1 ? null : number(fin(c).at(-1)?.revenue))], ["売上の伸び", (c) => { const g = grow(c); return g.v === null ? "–" : `<b>${signed(g.v)}</b><br><span class="mute">${esc(g.t)}</span>`; }], check(0), check(1), check(2), check(3)]],
     ["会社", [["調べた状況", (c) => { const ps = Object.keys(PARTS), left = ps.filter((p) => !c[p]); return ps.some((p) => runs[`${c.id}:${p}`]) ? "調査中" : left.length && canSearch ? `<button data-fill="${c.id}">残り${left.length}項目を調べる</button>` : left.length ? `${left.length}項目が未調査` : esc(c.when); }],
       ["業界", (c) => esc(c.biz?.industry || "–")], ["何の会社か", (c) => esc(c.biz?.summary || "–")], ["強み", (c) => list(c.biz?.strengths).map((x) => esc(x.t)).join("<br>") || "–"], ["弱みと課題", (c) => list(c.biz?.risks).map((x) => esc(x.t)).join("<br>") || "–"]]],
     ["株と投資", [["株価", (c) => { const p = prices(c).at(-1); return p ? `<b>${priceOf(c)(p.y)}</b><br><span class="mute">${md(p.x)}</span>` : c.inv?.listed === false ? "上場していない" : "–"; }], ...Object.keys(STATS).filter((x) => x !== "benefit").map((x) => [STATS[x].replace(/（.*）/, ""), stat(x)]), ["追い風", (c) => list(c.inv?.pros).map((x) => esc(x.t)).join("<br>") || "–"], ["重し", (c) => list(c.inv?.cons).map((x) => esc(x.t)).join("<br>") || "–"]]],
@@ -771,7 +796,7 @@ function drawCompare() {
 function drawCards() {
   if ($("cards").contains(document.activeElement) && document.activeElement.tagName === "SELECT") return; // do not close an open menu
   const k = fold($("s-q").value), st = $("s-st").value, by = $("s-by").value, all = live();
-  const val = (c) => (c.biz?.balance?.bank === true ? null : checks(c)[+by].v) ?? -Infinity, sel = chosen(), today = day();
+  const val = (c) => (isBank(c) ? null : checks(c)[+by]?.v) ?? -Infinity, sel = chosen(), today = day();
   const cs = all.filter((c) => (st === "" || String(c.status) === st) && (!k || fold(`${label(c)}${c.name}${c.biz?.industry || ""}`).includes(k)))
     .sort(by === "new" ? () => 0 : by === "name" ? (a, b) => fold(label(a)).localeCompare(fold(label(b)), "ja") : by === "due" ? (a, b) => { const o = (c) => (!c.due ? "2" : c.due < today ? "1" : "0") + c.due; return o(a) < o(b) ? -1 : o(a) > o(b) ? 1 : 0; } : (a, b) => (val(b) > val(a) ? 1 : val(b) < val(a) ? -1 : 0));
   $("count").textContent = cs.length === all.length ? `${all.length}社` : `${all.length}社のうち${cs.length}社`;
@@ -780,7 +805,7 @@ function drawCards() {
     const days = c.due ? (new Date(c.due) - new Date(today)) / 864e5 : 99;
     const inVs = sel.includes(c), p = prices(c), up = change(p);
     return `<article class="card co"><div><div class="hd"><button class="open" data-go="${c.id}">${esc(label(c))}</button><button class="tog" data-${inVs ? "off" : "on"}="${c.id}" aria-pressed="${inVs}" aria-label="${esc(label(c))}を比較に入れる">${inVs ? "比較中" : "比べる"}</button></div>${verdict(c) ? `<p class="cv">${chip(verdict(c))}</p>` : ""}<p class="mute">${[esc(c.biz?.industry || ""), on ? "調査中" : left === ps.length ? "まだ調べていません" : left ? `${left}項目が未調査` : c.when && `${esc(c.when)}に調査`].filter(Boolean).join("、")}</p></div>
-      <dl>${checks(c).map((x) => `<div><dt>${x.t.replace("の割合", "").replace(/（.*/, "")}</dt><dd class="${x.good ? "ok" : ""}">${x.text}</dd></div>`).join("")}</dl>
+      <dl>${checks(c).slice(0, 3).map((x) => `<div><dt>${x.t.replace("キャッシュフロー", "CF").replace(/（.*/, "")}</dt><dd class="${x.good ? "ok" : ""}">${x.text}</dd></div>`).join("")}</dl>
       ${p.length ? `<p>株価 <b>${priceOf(c)(p.at(-1).y)}</b> <span class="mute">${md(p.at(-1).x)}${up === null ? "" : `、${md(p[0].x)}から${signed(up)}`}</span></p>` : ""}
       <p class="due ${days >= 0 && days <= 7 ? "soon" : ""}">${c.due ? `締切 ${dueText(c)}` : `<span class="mute">締切は未登録</span>`}</p>
       <div class="act"><select data-st="${c.id}" aria-label="${esc(label(c))}の状況">${STATUS.map((t, n) => `<option value="${n}" ${n === c.status ? "selected" : ""}>${t}</option>`).join("")}</select><button data-del="${c.id}" aria-label="${esc(label(c))}を消す">消す</button></div></article>`;
