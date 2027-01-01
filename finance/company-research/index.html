@@ -2,10 +2,10 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>就活の企業分析</title>
-<meta name="claude:search" content="A Japanese-language company research page for job hunting, in graphite and silver with one cobalt accent. It opens as a single search box that suggests company names as you type; each company becomes a board of rounded cards with a 30% guideline chart. Type a company name and it searches the web and lays out the business, results, three financial-safety figures against a 30% guideline, strengths, risks, rivals, industry position, ownership and history, pay and working conditions, life after joining, selection process, hiring and news with source links, then drafts motivation material from your own experience. Also keeps an application tracker with deadlines, and a saved-companies screen with filters, sorting and a side-by-side comparison.">
+<meta name="claude:search" content="A Japanese-language company research page for job hunting, in graphite and silver with one cobalt accent. It opens as a single search box that suggests company names as you type; each company opens as a hero card and a grid of summary tiles, and a tile opens its detail page under a dark cobalt banner. Type a company name and it searches the web and lays out the business, results, three financial-safety figures against a 30% guideline, strengths, risks, rivals, industry position, ownership and history, pay and working conditions, life after joining, selection process, hiring and news with source links, plus a share-price chart built from dated closes with the news that may explain each move and key investment figures, then drafts motivation material from your own experience. Also keeps an application tracker with deadlines, and a saved-companies screen with filters and sorting, and a comparison screen for up to four companies with overlaid share prices, a grouped table and a written summary.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f3f4f6,#0c0d10);--card:light-dark(#fff,#16181d);--ink:light-dark(#15171c,#eef0f4);--mute:light-dark(#626773,#9aa0ad);--line:light-dark(#e5e7eb,#282b33);--soft:light-dark(#eef0f3,#22252c);--gray:light-dark(#c9cdd6,#3d424e);--edge:light-dark(#8b909c,#6a707e);--hot:light-dark(#2447f5,#8298ff);--bar:var(--hot);--side:max(4vw,16px);--r:22px;--big:Manrope,"Noto Sans JP","Hiragino Sans",sans-serif}
+:root{color-scheme:light dark;--bg:light-dark(#f3f4f6,#0c0d10);--card:light-dark(#fff,#16181d);--ink:light-dark(#15171c,#eef0f4);--mute:light-dark(#626773,#9aa0ad);--line:light-dark(#e5e7eb,#282b33);--soft:light-dark(#eef0f3,#22252c);--gray:light-dark(#c9cdd6,#3d424e);--edge:light-dark(#8b909c,#6a707e);--hot:light-dark(#2447f5,#8298ff);--bar:var(--hot);--c2:light-dark(#c2560c,#ffa15c);--c3:light-dark(#0a7d5a,#45cf9f);--c4:light-dark(#a3268a,#ef86d2);--side:max(4vw,16px);--r:22px;--big:Manrope,"Noto Sans JP","Hiragino Sans",sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}html{height:100%;scroll-padding-top:84px}
 body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:15px/1.7 Manrope,"Noto Sans JP","Hiragino Sans",sans-serif;overflow-x:clip;overflow-wrap:anywhere}
@@ -26,13 +26,13 @@ a{color:inherit;text-underline-offset:3px}a.s{font-size:13px;color:var(--mute);d
 .warn{border-radius:20px;padding:14px 20px;background:var(--soft)}.warn button{background:var(--card)}
 .card{background:var(--card);border-radius:var(--r);padding:clamp(20px,2.4vw,32px)}
 
-header,#view>*,#saved{max-width:1280px;margin-inline:auto;padding-inline:var(--side)}
+header,#view>*,#saved,#compare{max-width:1280px;margin-inline:auto;padding-inline:var(--side)}
 header{display:grid;gap:14px;padding-block:18px}
 #f{display:grid;grid-template-columns:minmax(0,1fr) auto;background:var(--card);border:1px solid var(--edge);border-radius:99px;padding:5px;flex:1}#f:focus-within{outline:3px solid var(--edge);outline-offset:2px}
 #f button{background:var(--hot)!important;color:light-dark(#fff,#0c0d10)}#f{position:relative}#sug{position:absolute;top:calc(100% + 8px);left:0;right:0;z-index:8;gap:0;padding:8px;background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:0 18px 50px #10163026}#sug li{display:flex;justify-content:space-between;align-items:center;gap:14px;min-height:44px;padding:6px 14px;border-radius:14px;cursor:pointer;line-height:1.4;font-weight:500}#sug li span{flex:none;max-width:45%;font-weight:400}#sug li[aria-selected=true],#sug li:hover{background:var(--soft)}
 #f input{border:0;background:none;outline:0;min-height:46px;padding-left:20px}#f button{min-height:46px;padding-inline:26px}
-.line{display:flex;gap:10px;align-items:center}#home{padding-inline:16px;flex:none}@media(max-width:600px){#home{width:46px;padding:0}#home span{display:none}#f button{padding-inline:20px}}body:not(.home) h1{display:none}
-.home #view,.home #home,.list #view,body:not(.list) #saved{display:none}
+.line{display:flex;gap:10px;align-items:center}#home{flex:none;display:flex;align-items:center;justify-content:center;gap:8px;height:58px;padding-inline:20px 24px;color:#fff;font-weight:700;background:radial-gradient(circle at 100% 0,#3557ff,#2447f500 75%),#14161c}#home:hover{background:radial-gradient(circle at 100% 0,#5874ff,#2447f566 90%),#14161c!important}#home svg{width:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}@media(max-width:600px){#home{width:58px;padding:0}#home span{display:none}#f button{padding-inline:20px}}body:not(.home) h1{display:none}
+.home #view,.home #home,.list #view,.vs #view,body:not(.list) #saved,body:not(.vs) #compare{display:none}
 .home{display:grid;place-items:center;background:radial-gradient(ellipse 90% 45% at 50% 112%,light-dark(#2447f5,#3454ff),light-dark(#9fb4ff99,#1b2a8055) 45%,transparent 75%) var(--bg)}
 .home header{width:100%;max-width:660px;gap:24px;padding-bottom:16vh}.home h1{font-size:clamp(24px,3.4vw,34px);text-align:center;letter-spacing:-.02em}
 .home #f{box-shadow:0 16px 50px #15206026}
@@ -50,8 +50,8 @@ header{display:grid;gap:14px;padding-block:18px}
 @media(min-width:900px){#top{grid-template-columns:1fr 1fr;min-height:420px}}
 .prog{display:grid;gap:14px}.prog div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;font-weight:500}.prog i{grid-column:1/-1;height:8px;border-radius:9px;background:var(--soft);overflow:hidden}.prog i::after{content:"";display:block;height:100%;width:0;border-radius:9px;background:var(--bar)}.prog .ok i::after{width:100%}.prog .on i::after{width:35%;animation:go 1.4s ease-in-out infinite alternate}@keyframes go{to{transform:translateX(186%)}}
 
-.jumps{position:sticky;top:10px;z-index:5;width:fit-content;max-width:calc(100% - 2*var(--side))!important;margin:16px auto 0;padding:5px!important;border-radius:99px;background:light-dark(#ffffffd9,#1e2027d9);backdrop-filter:blur(16px);box-shadow:0 6px 24px #0000001f}.jumps button{background:none}.jumps button:hover{background:var(--soft)!important}
-#report>section{padding-top:36px;display:grid;gap:14px}#report{padding:0;max-width:none}#report>section{max-width:1280px;margin-inline:auto;padding-inline:var(--side)}
+.jumps{position:sticky;top:10px;z-index:5;width:fit-content;max-width:calc(100% - 2*var(--side))!important;margin:0 auto;padding:5px!important;border-radius:99px;background:light-dark(#ffffffd9,#1e2027d9);backdrop-filter:blur(16px);box-shadow:0 6px 24px #0000001f}.jumps button{background:none}.jumps.chips .all{position:sticky;left:0;z-index:1;background:var(--soft)!important;border:0;box-shadow:0 0 0 5px var(--card)}.jumps button:hover{background:var(--soft)!important}
+#report>section{padding-top:16px;display:grid;gap:16px}#report{padding:0;max-width:none}#report>section{max-width:1280px;margin-inline:auto;padding-inline:var(--side)}
 .flow{columns:3 320px;column-gap:16px}.flow>div{break-inside:avoid;display:grid;gap:16px;margin-bottom:16px;background:var(--card);border-radius:var(--r);padding:clamp(20px,2.2vw,28px)}
 .lead{background:none!important;padding:0!important;gap:12px!important}.lead li b{font:700 16px/1.55 var(--big);word-break:auto-phrase}.lead ul{gap:12px}.lead li{background:var(--card);border-radius:var(--r);padding:clamp(20px,2.2vw,28px);break-inside:avoid}.flow>.lead{display:contents!important}.lead ul{display:contents}.lead li{margin-bottom:16px}
 .f .k,.nums .k{display:block;font-size:13px;color:var(--mute)}.f .mute{display:inline-block}.f{font-weight:500}.f .mute{font-weight:400}
@@ -67,25 +67,44 @@ header{display:grid;gap:14px;padding-block:18px}
 .goal{position:absolute;left:0;right:0;border-top:2px dashed var(--ink)}.tank span{position:absolute;right:10px;bottom:calc(30% + 7px);font-size:13px;line-height:1.5;font-weight:500;background:var(--ink);color:var(--bg);padding:0 9px;border-radius:20px}
 .trio{gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}.trio li{background:var(--soft);border-radius:16px;padding:16px 18px}
 
-#saved{display:grid;gap:20px;padding-block:12px 48px}#saved h2{font-size:clamp(21px,2.2vw,27px)}#vs{display:grid;gap:12px}
+#saved{display:grid;gap:20px;padding-block:12px 48px}#compare{display:grid;gap:14px;padding-block:12px 48px}#vs-body{display:grid;gap:16px;margin-top:8px}#vs-chart,#vs-sum{display:grid;gap:18px}
+#sel button{display:flex;gap:8px;align-items:center}#sel select{background:#ffffff26;color:#fff;border-color:#ffffff80;width:auto;max-width:100%;min-height:44px;padding:6px 14px;border-radius:99px;font-size:16px}
+.dot{display:inline-block;flex:none;width:10px;height:10px;border-radius:9px}thead .dot{margin-right:7px}.key{display:flex;flex-wrap:wrap;gap:6px 20px}.key .dot{margin-right:6px}
+.top{display:block;width:fit-content;margin-top:4px;font-size:13px;font-weight:500;color:var(--hot)}#cmp .g>*{padding-top:28px;color:var(--ink);font-weight:700}#cmp td{min-width:150px}
+.plot{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;padding:30px 14px 0 0}.ys{position:relative;width:58px}.ys span{position:absolute;right:0;transform:translateY(-50%);font-size:13px;line-height:1;color:var(--mute);white-space:nowrap}
+.area{position:relative;height:clamp(200px,22vw,280px)}.area hr{position:absolute;left:0;right:0;margin:0;border:0;border-top:1px solid var(--line)}.area svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.area polyline{fill:none;stroke-width:2.5;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.area>i{position:absolute;width:8px;height:8px;margin:-4px;border-radius:9px;box-shadow:0 0 0 2px var(--card)}.xs{grid-column:2;display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.flag{position:absolute;width:24px;height:24px;margin:calc(-36px - var(--up)*26px) 0 0 -12px;border-radius:99px;background:var(--ink);color:var(--bg);font:700 13px/24px var(--big);text-align:center;text-decoration:none}.flag::after{content:"";position:absolute;inset:-8px}
+.band{grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:22px 36px;align-items:center}.band h2{font-size:clamp(24px,2.6vw,34px);outline:0}.band>.act{grid-column:1/-1}.band .dot{box-shadow:0 0 0 2px #fff}
+.tiles{max-width:1280px;margin:16px auto 0;padding-inline:var(--side);display:grid;gap:14px;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(168px,auto)}
+.tile{display:flex;flex-direction:column;justify-content:space-between;gap:14px;text-align:left;border-radius:var(--r);padding:20px 22px;background:var(--card);font-weight:400;line-height:1.55}.tile:hover:not(:disabled){background:var(--card);transform:translateY(-3px);box-shadow:0 14px 34px #10163024}.tile:disabled{opacity:.6}
+.tt{display:flex;justify-content:space-between;align-items:center;font:700 15px/1.4 var(--big)}.go{display:grid;place-items:center;width:30px;height:30px;border-radius:99px;background:var(--soft);transition:background .2s}.tile:hover .go{background:var(--hot);color:light-dark(#fff,#0c0d10)}
+.tv{display:grid;gap:2px}.tv strong{font:700 clamp(20px,2vw,26px)/1.3 var(--big);letter-spacing:-.02em}.tv span{font-size:14px;color:var(--mute);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.tv span:only-child{color:var(--ink);font-weight:500}
+.rich{grid-column:span 2;color:#fff;background:radial-gradient(circle at 100% 0,#3557ff,#2447f500 62%),#14161c}.rich:hover:not(:disabled){background:radial-gradient(circle at 100% 0,#4a69ff,#2447f500 72%),#14161c}.rich .go{background:#ffffff26}.rich .tv span{color:#c3c9d9}
+.spark{width:100%;height:70px;overflow:visible}.spark polyline{fill:none;stroke:#fff;stroke-width:2.5;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}.bars{display:flex;gap:10px;height:70px}.bars i{flex:1;display:flex;align-items:end;border-radius:10px;background:#ffffff17;overflow:hidden}.bars u{width:100%;background:linear-gradient(#a3b3ff,#5b78ff)}
+@media(max-width:900px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tile{padding:16px}}
+.stock{display:grid;gap:18px}.quote{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:start;gap:12px}.quote strong{font:700 clamp(24px,2.8vw,34px)/1.3 var(--big);letter-spacing:-.02em;margin-right:12px}.quote .say2{display:inline-block;margin:0}
+#s-inv .card h3{margin-bottom:16px}.moves{margin:0;padding:0;list-style:none;display:grid;gap:22px}.moves li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:14px}.moves em{width:24px;height:24px;border-radius:99px;background:var(--ink);color:var(--bg);font:700 13px/24px var(--big);text-align:center}.moves .say2{margin-top:8px}
+.closes{gap:0;max-width:460px}.closes li{display:flex;gap:16px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line)}
+.hd{display:flex;justify-content:space-between;align-items:start;gap:10px}.tog{flex:none;padding-inline:16px;font-size:14px}.tog[aria-pressed=true]{background:var(--hot)!important;color:light-dark(#fff,#0c0d10)}
 #cards{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}
 .co{display:grid;gap:16px;align-content:space-between;padding:20px 22px}.co .open{background:none;padding:0;border-radius:8px;text-align:left;min-height:44px;font:700 18px/1.4 var(--big);color:inherit}.co .open:hover{background:none!important;color:var(--hot)}
 .co dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}.co dt{font-size:13px;color:var(--mute);line-height:1.4}.co dd{margin:0;font:700 17px/1.5 var(--big)}.co dd.ok{color:var(--hot)}
 .co .act{flex-wrap:nowrap}.co .act button{flex:none}@media(max-width:600px){#saved .opts{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#saved .opts label:first-child{grid-column:1/-1}}.co select{min-height:44px;padding:6px 12px;border-radius:12px;font-size:16px}.co .due{font-weight:500}.co .due.soon{color:var(--hot)}
 .chips .all{background:none!important;border:1px solid var(--edge)}.chips .all[aria-current=true]{background:var(--ink)!important}
-.own{padding-block:48px 16px!important;display:grid;gap:16px}.own>.card{display:grid;gap:22px}
+.own{padding-block:16px 24px!important;display:grid;gap:16px}.own>.card{display:grid;gap:22px}
 .two{display:grid;gap:32px;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))}.two>div{display:grid;gap:16px;align-content:start}.two>#m-out:empty{display:none}
 .opts{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
 table{border-collapse:collapse;min-width:100%}th,td{padding:12px 20px 12px 0;text-align:left;font-weight:400;border-bottom:1px solid var(--line);font-size:14px;min-width:130px;vertical-align:top}tr:last-child>*{border:0}
 .name{position:sticky;left:0;background:var(--card);min-width:104px;max-width:140px;color:var(--mute)}thead button{background:none;padding:6px 0;text-align:left;font-weight:700;font-size:15px}td b{font:700 15px/1.4 var(--big)}
 details summary{padding:10px 0;cursor:pointer;font-weight:500}
 #toast{position:fixed;left:16px;right:16px;bottom:16px;max-width:520px;margin:auto;background:#15171c;color:#fff;box-shadow:0 12px 40px #0006;border-radius:32px;padding:8px 8px 8px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;z-index:9;min-height:60px}#toast button{flex:none;background:#ffffff26}#toast button:hover{background:#ffffff40!important}
-.enter .cols i,.enter .tank i{animation:up .9s cubic-bezier(.2,.8,.2,1) both}@keyframes up{from{transform:scaleY(0)}}.enter #top>*,.home.enter header{animation:in .5s cubic-bezier(.2,.8,.2,1) both}@keyframes in{from{opacity:0;transform:translateY(14px)}}
+.enter .cols i,.enter .tank i{animation:up .9s cubic-bezier(.2,.8,.2,1) both}@keyframes up{from{transform:scaleY(0)}}.enter #top>*,.enter .tile,.enter .band,.home.enter header{animation:in .5s cubic-bezier(.2,.8,.2,1) both}@keyframes in{from{opacity:0;transform:translateY(14px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body class="home">
 <header>
   <h1>どの会社を調べる？</h1>
-  <div class="line"><button id="home" aria-label="最初の画面に戻る">←<span> 戻る</span></button>
+  <div class="line"><button id="home" aria-label="ホームに戻る"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.2 12 4.5l8 6.7V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/></svg><span>ホーム</span></button>
   <form id="f"><input id="q" aria-label="会社名" placeholder="会社名を入れる" maxlength="80" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="sug" aria-expanded="false"><button class="main" id="go">調べる</button><ul id="sug" role="listbox" aria-label="会社の候補" hidden></ul></form></div>
   <p class="warn" id="off" hidden></p>
   <div class="scroll chips" id="chips" aria-label="前に調べた会社"></div>
@@ -96,7 +115,6 @@ details summary{padding:10px 0;cursor:pointer;font-weight:500}
 <div id="report"></div>
 <div class="own">
 <div class="card" id="mine">
-  <h2>志望動機の材料をつくる</h2>
   <p class="mute">自分の経験を一度書けば、どの会社でも使い回せます。書いていないことは足さないようClaudeに指示していますが、下書きは必ず読み直してください。</p>
   <div class="two"><div>
     <label>自分の経験（バイト、部活、研究、つくったもの。数字や工夫した点も）<textarea id="me" rows="6" maxlength="6000"></textarea></label>
@@ -105,8 +123,7 @@ details summary{padding:10px 0;cursor:pointer;font-weight:500}
     <div class="act"><button class="main" id="match">この会社と結びつける</button></div><p class="mute" id="m-msg" role="status"></p></div>
     <div id="m-out"></div></div>
 </div>
-<div class="card">
-  <h2 id="t-head">選考の記録</h2>
+<div class="card" id="rec">
   <div class="opts"><label>状況<select id="status"></select></label><label>次の締切<input type="date" id="due"></label><label>締切の内容<input id="what" maxlength="60" placeholder="ES提出、面接など"></label></div>
   <label>メモ（説明会で聞いたこと、感じたこと）<textarea id="memo" maxlength="8000"></textarea></label>
   <div class="act"><button id="del">この会社を消す</button></div>
@@ -117,20 +134,26 @@ details summary{padding:10px 0;cursor:pointer;font-weight:500}
     <li>締切と選考の日程は変わりやすいので、会社の採用ページを正としてください。</li>
     <li>会社名の候補は、金融庁のEDINETに載っている会社（2027年1月1日時点）に、外資系などの人気企業を足したものです。候補に出ない会社も、名前を入れれば調べられます。</li>
     <li>3つの数字の目安は、楽待の財務分析セミナー（2026年12月10日）で教わったものです。会社の良し悪しを決めるものではなく、気になる点を見つけるために使ってください。</li>
+    <li>株価は検索で見つかった日の終値だけで、リアルタイムではありません。「時期からの推測」と付いた理由は、ニュースと値動きの時期が近いというだけで、原因とは限りません。</li>
+    <li>このツールは株の売り買いを勧めるものではありません。投資の判断は、決算資料と証券会社の画面で確かめてから自分で行ってください。</li>
     <li>平均年収は有価証券報告書の数字が多く、持株会社では一部の社員だけの平均になり、高めに出ます。</li>
     <li>志望動機の下書きはそのまま出さず、自分の言葉に直してください。</li>
     <li>調べるときに検索へ渡すのは会社名だけです。経験やメモは検索には使いません。</li></ul></details>
 </div>
 </main>
 <main id="saved">
-  <div class="act" style="justify-content:space-between"><h2>保存した会社 <span id="count" class="mute"></span></h2></div>
+  <div class="who band"><h2>保存した会社 <span id="count" class="mute"></span></h2><div class="act"><button id="to-vs" data-vs>会社を比べる</button></div></div>
   <div class="opts"><label>名前や業界でしぼる<input id="s-q" maxlength="60" autocomplete="off"></label>
     <label>状況<select id="s-st"></select></label>
     <label>並べ方<select id="s-by"><option value="new">新しく追加した順</option><option value="due">締切が近い順</option><option value="0">営業利益率が高い順</option><option value="1">自己資本比率が高い順</option><option value="2">利益剰余金の割合が高い順</option><option value="name">名前順</option></select></label></div>
   <div id="cards"></div>
-  <div class="card" id="vs">
-    <h2>会社を比べる</h2>
-    <div class="scroll"><table id="cmp"></table></div>
+</main>
+<main id="compare">
+  <div class="who band"><div><h2>会社を比べる</h2><p class="say" id="vs-hint"></p></div><div class="act" id="sel"></div></div>
+  <div id="vs-body">
+    <div class="card" id="vs-chart"></div>
+    <div class="card scroll"><table id="cmp"></table></div>
+    <div class="card" id="vs-sum"></div>
   </div>
 </main>
 <div id="toast" role="status" hidden><span></span><button>元に戻す</button></div>
