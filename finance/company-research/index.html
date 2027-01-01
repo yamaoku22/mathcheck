@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>就活の企業分析</title>
+<meta name="claude:search" content="A Japanese-language company research page for job hunting, phone-friendly with a sky-blue top band. Type a company name and it searches the web and lays out the business, results, strengths, risks, rivals, pay and working conditions, hiring and news with source links, then drafts motivation material from your own experience. Also keeps an application tracker with deadlines and a side-by-side comparison.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Outfit:wght@600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1726);--ink:light-dark(#10223a,#eef5fb);--mute:light-dark(#55657a,#a3b4c7);--line:light-dark(#d5dde6,#2a3b50);--soft:light-dark(#eef3f7,#15263a);--sky:light-dark(#4fb3e8,#124a6b);--hot:#ff7a1a;--bar:light-dark(#1c7db5,#4fb3e8);--gray:light-dark(#8795a5,#5d6f85)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 Inter,"Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip;overflow-wrap:anywhere}
+h1,h2,h3{font-family:Outfit,"Hiragino Sans","Noto Sans JP",sans-serif;font-weight:600;line-height:1.3;margin:0;word-break:auto-phrase}
+h1{font-size:clamp(26px,7vw,42px)}h2{font-size:22px}h3{font-size:17px}p{margin:0}
+[hidden]{display:none!important}
+.band{padding:28px max(16px,5vw)}.in{max-width:1080px;margin:auto;display:grid;gap:18px}.in .in{margin:0;max-width:none}.sky{background:var(--sky)}
+button{font:inherit;color:inherit;min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer}
+button.main{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+input,select,textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--gray);border-radius:8px;min-height:44px;padding:8px 10px;width:100%}
+textarea{min-height:110px;resize:vertical;line-height:1.6}
+label{display:grid;gap:3px;font-size:14px;color:var(--mute);align-content:start}label>*{font-size:16px;color:var(--ink)}
+form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}form input{border-color:transparent}
+.act{display:flex;flex-wrap:wrap;gap:8px}.mute{color:var(--mute);font-size:14px}.sky .mute{color:var(--ink)}
+.scroll{overflow-x:auto}.chips{display:flex;gap:8px;padding:3px}.chips button{flex:none;border-color:transparent;max-width:240px}.chips [aria-current=true]{background:var(--ink);color:var(--bg)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:2px;border-radius:10px;overflow:hidden}
+.facts>div{background:var(--bg);padding:12px 14px}.facts b{display:block;font:600 19px/1.35 Outfit,"Hiragino Sans","Noto Sans JP",sans-serif}.facts span{font-size:14px;color:var(--mute)}
+.two{display:grid;gap:28px;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))}.two>div{display:grid;gap:12px;align-content:start}
+ul{margin:0;padding:0;list-style:none;display:grid;gap:12px}li b{display:block}
+.row{display:grid;gap:3px}.row>div:first-child{display:flex;justify-content:space-between;gap:12px}
+.meter{height:12px;background:var(--soft)}.meter i{display:block;height:100%;background:var(--bar)}
+a{color:inherit;text-underline-offset:3px}a.s{font-size:13px;color:var(--mute);display:inline-block;padding:4px 0}
+.warn{border:2px solid var(--hot);border-radius:10px;padding:12px 14px;background:var(--bg);color:var(--ink)}
+.opts{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.tint{background:var(--soft)}
+table{border-collapse:collapse;min-width:100%}th,td{padding:10px 14px 10px 0;text-align:left;font-weight:400;border-bottom:1px solid var(--line);font-size:14px;min-width:110px;vertical-align:top}
+.name{position:sticky;left:0;background:var(--bg);min-width:100px;max-width:130px}thead th{font-weight:600}thead button{padding:6px 10px;text-align:left}
+details summary{padding:10px 0;cursor:pointer;font-weight:600}ol{margin:0;padding-left:1.6em}
+#toast{position:fixed;left:16px;right:16px;bottom:16px;max-width:520px;margin:auto;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 8px 8px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;z-index:9;min-height:56px}#toast button{flex:none;color:var(--ink)}
+</style></head><body>
+<main>
+<div class="band sky"><div class="in">
+  <h1>どの会社を調べる？</h1>
+  <form id="f"><input id="q" aria-label="会社名" placeholder="会社名（例：株式会社○○）" maxlength="80" autocomplete="off"><button class="main" id="go">調べる</button></form>
+  <p class="warn" id="off" hidden></p>
+  <div class="scroll chips" id="chips"></div>
+  <div class="in" id="top" aria-live="polite"></div>
+</div></div>
+<div id="report"></div>
+<div class="band tint" id="mine"><div class="in">
+  <h2>志望動機の材料をつくる</h2>
+  <p class="mute">自分の経験を一度書けば、どの会社でも使い回せます。書いていないことは足さないようClaudeに指示していますが、下書きは必ず読み直してください。</p>
+  <div class="two"><div>
+    <label>自分の経験（バイト、部活、研究、つくったもの。数字や工夫した点も）<textarea id="me" rows="6" maxlength="6000"></textarea></label>
+    <label>大事にしたいこと（働き方、場所、興味のある分野）<textarea id="want" maxlength="2000"></textarea></label>
+    <label>この会社で志望する職種<input id="role" maxlength="100" placeholder="未定でも大丈夫です"></label>
+    <div class="act"><button class="main" id="match">この会社と結びつける</button></div><p class="mute" id="m-msg" role="status"></p></div>
+    <div id="m-out"></div></div>
+</div></div>
+<div class="band"><div class="in">
+  <h2 id="t-head">選考の記録</h2>
+  <div class="opts"><label>状況<select id="status"></select></label><label>次の締切<input type="date" id="due"></label><label>締切の内容<input id="what" maxlength="60" placeholder="ES提出、面接など"></label></div>
+  <label>メモ（説明会で聞いたこと、感じたこと）<textarea id="memo" maxlength="8000"></textarea></label>
+  <div class="act"><button id="del">この会社を消す</button></div>
+</div></div>
+<div class="band"><div class="in">
+  <h2>会社を比べる</h2>
+  <div class="scroll"><table id="cmp"></table></div>
+  <details><summary>使うときの注意</summary><ul class="mute">
+    <li>Claudeがネットで調べてまとめたもので、間違いや古い情報が混ざることがあります。ESや面接で使う数字は、必ず出典を開いて確かめてください。</li>
+    <li>締切と選考の日程は変わりやすいので、会社の採用ページを正としてください。</li>
+    <li>平均年収は有価証券報告書の数字が多く、持株会社では一部の社員だけの平均になり、高めに出ます。</li>
+    <li>志望動機の下書きはそのまま出さず、自分の言葉に直してください。</li>
+    <li>調べるときに検索へ渡すのは会社名だけです。経験やメモは検索には使いません。</li></ul></details>
+</div></div>
+</main>
+<div id="toast" role="status" hidden><span></span><button>元に戻す</button></div>
+<script src="app.js"></script>
+</body></html>
