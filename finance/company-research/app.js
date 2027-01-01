@@ -194,9 +194,9 @@ async function connectDesktop() {
   try { desk = await claude.use("desktop"); } catch {}
   if (desk?.app) {
     const cv = Object.assign(document.createElement("canvas"), { width: 256, height: 256 }), g = cv.getContext("2d");
-    g.fillStyle = "#4fb3e8"; g.beginPath(); g.roundRect(12, 12, 232, 232, 52); g.fill();
-    g.fillStyle = "#10223a"; for (const [x, h] of [[62, 56], [108, 92], [154, 128]]) g.fillRect(x, 196 - h, 34, h);
-    g.fillStyle = "#ff7a1a"; g.fillRect(48, 130, 160, 8);
+    g.fillStyle = "#b8f5d0"; g.beginPath(); g.roundRect(12, 12, 232, 232, 52); g.fill();
+    g.fillStyle = "#0a0a0a"; for (const [x, h] of [[62, 56], [108, 92], [154, 128]]) g.fillRect(x, 196 - h, 34, h);
+    g.fillStyle = "#fff"; g.fillRect(40, 148, 176, 8);
     desk.app.dock.setIcon(cv.toDataURL("image/png")).catch(() => {});
     return;
   }
@@ -232,7 +232,7 @@ function checks(c) {
     { t: "営業利益率", v: margin, what: "本業で稼ぐ力", say: grade(margin, [[30, "とても高い"], [10, "良い"], [5, "平均なみ"], [0, "平均より低い"], [-Infinity, "本業が赤字"]]) },
     { t: "自己資本比率", v: number(b.equity_ratio), what: "借金に頼りすぎていないか", say: grade(number(b.equity_ratio), [[50, "安心"], [30, "目安以上"], [-Infinity, "目安の30%に届かない"]]) },
     { t: "利益剰余金の割合", v: share, what: "これまでの儲けの蓄え（総資産に対して）", say: grade(share, [[30, "十分"], [0, "目安の30%に届かない"], [-Infinity, "蓄えがマイナス"]]) },
-  ].map((x) => ({ ...x, text: pct(x.v) }));
+  ].map((x, i) => ({ ...x, text: pct(x.v), good: b.bank !== true && x.v !== null && x.v >= (i ? 30 : 10) }));
 }
 function src(o, n) {
   const s = list(o?.sources)[n - 1];
@@ -241,14 +241,14 @@ function src(o, n) {
   return ` <a class="s" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(host)}</a>`;
 }
 const points = (o, items) => `<ul>${items.map((x) => `<li><b>${esc(x.t || x.name)}</b>${esc(x.why || x.diff || x.v || "")}${src(o, x.src)}</li>`).join("")}</ul>`;
-const block = (title, body, empty = "見つかりませんでした。") => `<div><h2>${title}</h2>${body || `<p class="mute">${empty}</p>`}</div>`;
+const block = (title, body, empty = "見つかりませんでした。") => `<div><h3>${title}</h3>${body || `<p class="mute">${empty}</p>`}</div>`;
 const last = (c) => list(c.biz?.finance).filter((y) => number(y.revenue) !== null).sort((a, b) => a.year - b.year);
 function status(c) {
   if (c.sample) return "";
   const all = Object.keys(PARTS), key = (p) => `${c.id}:${p}`, names = (ps) => ps.map((p) => PARTS[p]).join("、");
   const on = all.filter((p) => runs[key(p)]), bad = all.filter((p) => !runs[key(p)] && errors[key(p)]), none = all.filter((p) => !c[p] && !runs[key(p)] && !errors[key(p)]);
   const same = [...new Set(bad.map((p) => errors[key(p)]))];
-  return (on.length ? `<p class="warn">${names(on)}を調べています（<span data-since="${Math.min(...on.map((p) => runs[key(p)].since))}">0秒</span>）。終わったものから下に出ます。数分かかることがあります。 <button data-stop="${on.map(key).join(",")}">やめる</button></p>` : "")
+  return (on.length ? `<div class="prog"><h3>調べています（<span data-since="${Math.min(...on.map((p) => runs[key(p)].since))}">0秒</span>）</h3>${all.map((p) => `<div class="${on.includes(p) ? "on" : c[p] ? "ok" : ""}">${PARTS[p]}<span class="mute">${on.includes(p) ? "調査中" : c[p] ? "完了" : "止まりました"}</span><i></i></div>`).join("")}<p class="mute">終わったものから下に出ます。数分かかることがあります。</p><p><button data-stop="${on.map(key).join(",")}">やめる</button></p></div>` : "")
     + same.map((m) => { const ps = bad.filter((p) => errors[key(p)] === m); return `<p class="warn">${names(ps)}：${esc(m)} <button data-retry="${ps.join(",")}">もう一度</button></p>`; }).join("")
     + (none.length && canSearch ? `<p class="warn">${names(none)}はまだ調べていません。 <button data-retry="${none.join(",")}">調べる</button></p>` : "");
 }
@@ -256,47 +256,51 @@ function drawTop(c) {
   const b = c.biz, w = obj(c.job?.work) || {}, fin = last(c), y = fin.at(-1);
   const facts = [
     w.salary?.v && ["平均年収", w.salary.v], w.overtime?.v && ["残業", w.overtime.v], w.tenure?.v && ["平均勤続", w.tenure.v],
-    y && [`売上（${y.year}年）`, oku(y.revenue)], y && number(y.profit) !== null && y.revenue > 0 && ["営業利益率", `${((y.profit / y.revenue) * 100).toFixed(1)}%`],
+    y && [`売上（${y.year}年）`, oku(y.revenue)],
   ].filter(Boolean);
   const busy = Object.keys(PARTS).some((p) => runs[`${c.id}:${p}`]), any = Object.keys(PARTS).some((p) => c[p]);
-  $("top").innerHTML = `<div><h2 style="font-size:clamp(22px,6vw,32px)">${esc(b?.name || c.name)}</h2><p>${esc(b?.summary || "")}</p></div>
-    ${b?.note ? `<p class="warn">${esc(b.note)}</p>` : ""}${facts.length ? `<div class="facts">${facts.map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join("")}</div>` : ""}${status(c)}
-    <div class="act" style="align-items:center"><span class="mute">${c.sample ? "架空の会社の見本です。会社名を入れると本物を調べます。" : [b?.industry, c.when && `${c.when}に調査`].filter(Boolean).map(esc).join("、")}</span>${!c.sample && canSearch && !busy && any ? `<button data-again>調べ直す</button>` : ""}</div>`;
+  const top = Math.max(1, ...fin.map((x) => x.revenue)), st = status(c);
+  const name = esc(b?.name || c.name).replace(/株式会社|合同会社|有限会社/, "<small>$&</small>");
+  $("top").innerHTML = `<div class="who"><div><h2>${name}</h2><p class="say">${esc(b?.summary || "")}</p></div>
+    ${facts.length ? `<div class="facts">${facts.map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join("")}</div>` : ""}
+    <div class="act"><span class="mute">${c.sample ? "架空の会社の見本です。会社名を入れると本物を調べます。" : [b?.industry, c.when && `${c.when}に調査`].filter(Boolean).map(esc).join("、")}</span>${!c.sample && canSearch && !busy && any ? `<button data-again>調べ直す</button>` : ""}</div></div>
+    <div class="sales">${b?.note ? `<p class="warn">${esc(b.note)}</p>` : ""}${st}${fin.length ? `<h3>売上と利益の推移</h3><div class="cols">${fin.map((x) => `<div><div class="t"><b>${oku(x.revenue)}</b><span>利益 ${oku(x.profit)}</span><i style="height:${Math.max(0, (x.revenue / top) * 78)}%"></i></div><span>${esc(x.year)}年</span></div>`).join("")}</div><p class="mute">${esc(b.finance_note)}${src(b, b.finance_src)}</p>` : st ? "" : `<p class="mute">業績の数字は見つかりませんでした。</p>`}</div>`;
 }
 function topics(c, part) {
   const d = c[part]; if (!d) return [];
   const got = ([k]) => d.facts?.[k]?.v, groups = Object.entries(TOPICS[part]).map(([g, o]) => [g, Object.entries(o)]);
   const missing = groups.flatMap(([, o]) => o.filter((x) => !got(x))).map(([, t]) => t.replace(/（.*）/, ""));
-  return [...groups.map(([g, o]) => block(g, o.some(got) && `<ul>${o.filter(got).map(([k, t]) => `<li><b>${t.replace(/（.*）/, "")}</b>${esc(d.facts[k].v)}${d.facts[k].asof ? ` <span class="mute">${esc(d.facts[k].asof)}</span>` : ""}${src(d, d.facts[k].src)}</li>`).join("")}</ul>`)),
+  return [...groups.map(([g, o]) => block(g, o.some(got) && `<ul>${o.filter(got).map(([k, t]) => `<li class="f"><span class="k">${t.replace(/（.*）/, "")}</span>${esc(d.facts[k].v)}${d.facts[k].asof ? ` <span class="mute">${esc(d.facts[k].asof)}</span>` : ""}${src(d, d.facts[k].src)}</li>`).join("")}</ul>`)),
     missing.length && !c.sample ? `<div><h3>見つからなかったこと</h3><p class="mute">${missing.join("、")}。説明会やOB・OG訪問で聞く候補にできます。</p></div>` : ""].filter(Boolean);
 }
 function drawReport(c) {
   const b = c.biz, j = c.job, d = c.deep, out = [], jump = [];
-  const part = (id, title, items) => { if (items.length) { jump.push([id, title]); out.push(`<section id="${id}" class="two">${items.join("")}</section>`); } };
-  if (d) part("s-must", "要点", [list(d.must).length && block("これだけは押さえる", points(d, list(d.must))), list(d.terms).length && block("知っておく言葉", points(d, list(d.terms)))].filter(Boolean));
+  const part = (id, title, items) => { if (items.length) { jump.push([id, title]); out.push(`<section id="${id}" class="band sec"><div class="in"><h2>${title}</h2><div class="flow">${items.join("")}</div></div></section>`); } };
+  if (d) part("s-must", "要点", [list(d.must).length && `<div class="lead">${points(d, list(d.must))}</div>`, list(d.terms).length && block("知っておく言葉", points(d, list(d.terms)))].filter(Boolean));
   if (b) {
-    const seg = list(b.segments), fin = last(c), top = Math.max(1, ...fin.map((y) => y.revenue));
+    const seg = list(b.segments);
     const inside = [["売上の偏り", b.clients], [b.loss?.once === true ? "赤字や減益の理由（一時的）" : b.loss?.once === false ? "赤字や減益の理由（本業の不振）" : "赤字や減益の理由", b.loss], ["事業の広げ方", b.focus]].filter(([, o]) => o?.t);
     const old = !("balance" in b);
-    part("s-safe", "安全度", [`${block("3つの数字で見る安全度", `<ul>${checks(c).map((x) => `<li class="row"><div><b>${x.t}　${x.text}</b><span>${x.say}</span></div><div class="meter goal"><i style="width:${Math.min(100, Math.max(0, x.v || 0))}%"></i></div><span class="mute">${x.what}</span></li>`).join("")}</ul>
-      <p class="mute">線が目安の30%。${b.balance?.bank === true ? "銀行や保険などはお金を預かる商売なので、この目安では判断できません。同業どうしで比べてください。" : "商社や小売のように、もともと利益率が低い業界もあります。同業どうしで比べてください。"}${src(b, b.balance?.src)} <a class="s" href="https://www.buffett-code.com/" target="_blank" rel="noopener">バフェット・コードで確かめる</a></p>`)}
-      ${block("数字の中身", inside.length && `<ul>${inside.map(([t, o]) => `<li><b>${t}</b>${esc(o.t)}${src(b, o.src)}</li>`).join("")}</ul>`, old ? "この会社は追加前に調べたものです。「調べ直す」で出ます。" : undefined)}`]);
-    part("s-biz", "事業", [`${block("何で稼いでいるか", seg.length && `<ul>${seg.map((s) => `<li class="row"><div><b>${esc(s.name)}</b><span>${number(s.share) === null ? "" : `${s.share}%`}</span></div>${number(s.share) === null ? "" : `<div class="meter"><i style="width:${Math.min(100, Math.max(0, s.share))}%"></i></div>`}<span class="mute">${esc(s.what)}</span></li>`).join("")}</ul>`)}
-      ${block("業績の推移", fin.length && `<ul>${fin.map((y) => `<li class="row"><div><b>${esc(y.year)}年</b><span>売上 ${oku(y.revenue)}、利益 ${oku(y.profit)}</span></div><div class="meter"><i style="width:${Math.max(0, (y.revenue / top) * 100)}%"></i></div></li>`).join("")}</ul><p class="mute">${esc(b.finance_note)}${src(b, b.finance_src)}</p>`)}
+    const bank = b.balance?.bank === true;
+    jump.push(["s-safe", "安全度"]);
+    out.push(`<section id="s-safe" class="band sec deep"><div class="in"><h2>つぶれにくい会社か</h2><div class="tanks">${checks(c).map((x) => `<div><div><h3>${x.t}</h3><p class="mute">${x.what}</p></div><div><strong>${x.v === null ? "–" : `${x.v.toFixed(1)}<small>%</small>`}</strong></div><div><div class="tank"><i style="height:${Math.min(100, Math.max(0, x.v || 0))}%"></i>${bank ? "" : `<div class="goal" style="bottom:30%"></div><span>30%</span>`}</div><p class="say ${x.good ? "good" : ""}" style="margin-top:12px">${x.say}</p></div></div>`).join("")}</div>
+      <p class="mute">${bank ? "銀行や保険などはお金を預かる商売なので、30%の目安では判断できません。同業どうしで比べてください。" : "点線が目安の30%。営業利益率は10%を超えれば良い水準です。商社や小売のように、もともと利益率が低い業界もあるので、同業どうしで比べてください。"}${src(b, b.balance?.src)} <a class="s" href="https://www.buffett-code.com/" target="_blank" rel="noopener">バフェット・コードで確かめる</a></p>
+      ${inside.length ? `<ul class="trio">${inside.map(([t, o]) => `<li><b>${t}</b>${esc(o.t)}${src(b, o.src)}</li>`).join("")}</ul>` : old ? `<p class="mute">売上の偏りや赤字の理由は「調べ直す」で出ます。</p>` : ""}</div></section>`);
+    part("s-biz", "事業", [`${block("何で稼いでいるか", seg.length && `<ul>${seg.map((s) => `<li class="row"><div><b>${esc(s.name)}</b><em>${number(s.share) === null ? "" : `${s.share}%`}</em></div>${number(s.share) === null ? "" : `<div class="meter"><i style="width:${Math.min(100, Math.max(0, s.share))}%"></i></div>`}<span class="mute">${esc(s.what)}</span></li>`).join("")}</ul>`)}
       ${block("強み", list(b.strengths).length && points(b, list(b.strengths)))}${block("弱みと課題", list(b.risks).length && points(b, list(b.risks)))}
       ${block("競合との違い", list(b.rivals).length && points(b, list(b.rivals)))}${block("これから力を入れること", b.plan?.t && `<p>${esc(b.plan.t)}${src(b, b.plan.src)}</p>`)}`]);
   }
   part("s-deep", "業界と会社", topics(c, "deep"));
   if (j) {
     const w = Object.entries(WORK).filter(([k]) => j.work?.[k]?.v);
-    part("s-work", "働く環境", [`${block("働く環境", w.length && `<ul>${w.map(([k, t]) => `<li><b>${t}　${esc(j.work[k].v)}</b><span class="mute">${esc(j.work[k].asof)}</span>${src(j, j.work[k].src)}</li>`).join("")}</ul>${j.work_note ? `<p class="mute">${esc(j.work_note)}</p>` : ""}`)}
+    part("s-work", "働く環境", [`${block("数字で見る", w.length && `<ul class="nums">${w.map(([k, t]) => `<li><span class="k">${t}</span><b>${esc(j.work[k].v)}</b><span class="mute">${esc(j.work[k].asof)}</span>${src(j, j.work[k].src)}</li>`).join("")}</ul>${j.work_note ? `<p class="mute">${esc(j.work_note)}</p>` : ""}`)}
       ${block("採用", (list(j.hiring).length || j.people?.t) && `${points(j, list(j.hiring))}${j.people?.t ? `<p><b>求める人物像</b><br>${esc(j.people.t)}${src(j, j.people.src)}</p>` : ""}`)}
       ${block("最近の出来事", list(j.news).length && `<ul>${list(j.news).map((n) => `<li><b>${esc(n.date)}</b>${esc(n.t)}${src(j, n.src)}</li>`).join("")}</ul>`)}
       ${block("聞くとよい質問", list(j.questions).length && `<ul>${list(j.questions).map((q) => `<li>${esc(q)}</li>`).join("")}</ul>`)}`]);
   }
   part("s-life", "入社後", topics(c, "life"));
   part("s-sel", "選考", topics(c, "sel"));
-  $("report").innerHTML = out.length ? `<div class="band"><div class="in" style="gap:44px"><div class="scroll chips">${jump.map(([id, t]) => `<button class="jump" data-jump="${id}">${t}</button>`).join("")}</div>${out.join("")}</div></div>` : "";
+  $("report").innerHTML = out.length ? `<nav class="jumps scroll chips" aria-label="項目">${jump.map(([id, t]) => `<button data-jump="${id}">${t}</button>`).join("")}</nav>${out.join("")}` : "";
 }
 function drawMatch(c) {
   const k = `${c.id}:match`, m = c.match;
@@ -316,12 +320,15 @@ function dueText(c) {
 function drawCompare() {
   const cs = live().length ? [...live()].sort((a, b) => (a.due || "9") < (b.due || "9") ? -1 : 1) : [SAMPLE];
   const rows = [["状況", (c) => STATUS[c.status]], ["次の締切", dueText], ["業界", (c) => esc(c.biz?.industry || "–")],
-    ["売上", (c) => oku(last(c).at(-1)?.revenue)], ...[0, 1, 2].map((i) => [checks(SAMPLE)[i].t, (c) => { const x = checks(c)[i]; return x.v === null ? "–" : `${x.text}<br><span class="mute">${x.say}</span>`; }]),
+    ["売上", (c) => oku(last(c).at(-1)?.revenue)], ...[0, 1, 2].map((i) => [checks(SAMPLE)[i].t, (c) => { const x = checks(c)[i]; return x.v === null ? "–" : `<b>${x.text}</b><br><span class="mute">${x.say}</span>`; }]),
     ...Object.entries(WORK).map(([k, t]) => [t, (c) => esc(c.job?.work?.[k]?.v || "–")])];
   $("cmp").innerHTML = `<thead><tr><th class="name"></th>${cs.map((c) => `<th><button data-go="${c.id}">${esc(c.biz?.name || c.name)}</button></th>`).join("")}</tr></thead><tbody>${rows.map(([t, f]) => `<tr><th class="name">${t}</th>${cs.map((c) => `<td>${f(c)}</td>`).join("")}</tr>`).join("")}</tbody>`;
 }
+let shown = "";
 function draw(fields = true) {
   const c = now(); cur = c.id;
+  const look = c.id + !!c.biz;
+  if (look !== shown) { shown = look; document.body.classList.add("enter"); setTimeout(() => document.body.classList.remove("enter"), 1000); }
   $("go").disabled = !canSearch;
   $("chips").innerHTML = live().map((x) => `<button data-go="${x.id}" aria-current="${x.id === c.id}">${esc(x.biz?.name || x.name)}</button>`).join("");
   $("chips").hidden = !live().length;
