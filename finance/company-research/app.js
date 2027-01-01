@@ -813,25 +813,32 @@ function drawCards() {
   $("to-vs").textContent = sel.length > 1 ? `${sel.length}社を比べる` : "会社を比べる"; $("to-vs").hidden = !all.length;
 }
 // ---------- home: researched companies as floating bubbles around the search box ----------
-let poolKey = "";
+let poolKey = "", balls = [], room = null, held = null, rolling = 0, editing = false, spots = {}, spotsFor = "", fit = null;
+const calm = matchMedia("(prefers-reduced-motion:reduce)");
 function drawPool() {
+  if (held) return; // redrawn when the finger lets go
   const home = document.body.classList.contains("home"), all = home ? live() : [];
   document.body.classList.toggle("floats", all.length > 0);
-  if (!all.length) { $("pool").innerHTML = poolKey = ""; return; }
+  if (!all.length) { $("pool").innerHTML = poolKey = ""; balls = []; editPool(false); return; }
   const W = document.documentElement.clientWidth, H = Math.max(innerHeight, 480), phone = W < 760;
   const box = [...document.querySelectorAll("header > :not([hidden])")].map((e) => e.getBoundingClientRect()).filter((r) => r.height), pad = phone ? 14 : 26;
   const x0 = Math.min(...box.map((r) => r.left)) - pad, x1 = Math.max(...box.map((r) => r.right)) + pad, y0 = Math.min(...box.map((r) => r.top)) + scrollY - pad, y1 = Math.max(...box.map((r) => r.bottom)) + scrollY + pad;
   const soon = (c) => { const d = c.due && c.status < 5 ? Math.round((Date.parse(c.due) - Date.parse(day())) / DAY) : NaN; return d >= 0 && d <= 14 ? (d ? `締切まで${d}日` : "今日が締切") : ""; };
   const items = all.map((c) => ({ id: c.id, due: soon(c), v: verdict(c)?.tone ? verdict(c) : null, name: String(label(c)).replace(/株式会社|合同会社|有限会社/g, "").trim() || label(c) }));
   const key = JSON.stringify([W, H, x0, x1, y0, y1, items]); if (key === poolKey) return;
-  const fresh = !poolKey; poolKey = key;
+  const fresh = !poolKey, geo = JSON.stringify([W, H, x0, x1, y0, y1]); poolKey = key;
+  cancelAnimationFrame(rolling); rolling = 0;
+  if (geo !== spotsFor) { spotsFor = geo; spots = {}; fit = null; }
+  const wide = phone ? "phone" : "wide", mine = { ...ME.pos?.[wide], ...spots }; // where the person left each bubble, as a share of the window
   // Everyone gets a bubble: shrink a little first, then let the page grow downwards.
-  const gridStep = items.length > 25 ? 20 : 12; let put = [], size = 1, h = H;
+  const gridStep = items.length > 25 ? 20 : 12; const kept = fit || ME.pos?.[wide]?._ || [1, 1]; let put = [], size = kept[0], h = Math.max(H, Math.round(kept[1] * H)); // keep the size when one is removed, so the others stay put
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, edge = phone ? 10 : 22;
   const place = (c, i) => {
     const one = c.name.length < 11, r = Math.max(one ? c.name.length * 6 + 8 : 0, c.due ? 45 : 0, size * Math.min(phone ? 62 : 76, (phone ? 41 : 48) + Math.min(14, c.name.length) * (phone ? 1.6 : 2) + (c.due ? 4 : 0))), seed = [...c.id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7 + i);
     let best = null;
-    for (let y = r + edge; y <= h - r - edge; y += gridStep) for (let x = r + edge; x <= W - r - edge; x += gridStep) {
+    const was = mine[c.id], at = was && { x: Math.min(W - r - 4, Math.max(r + 4, was[0] * W)), y: was[1] * H > h ? Infinity : Math.min(h - r - 4, Math.max(r + 4, was[1] * H)) };
+    if (at && at.y < Infinity && Math.hypot(Math.max(x0 - at.x, 0, at.x - x1), Math.max(y0 - at.y, 0, at.y - y1)) >= r - 1 - pad && !put.some((p) => Math.hypot(p.x - at.x, p.y - at.y) < p.r + r - 2)) best = at;
+    else for (let y = r + edge; y <= h - r - edge; y += gridStep) for (let x = r + edge; x <= W - r - edge; x += gridStep) {
       const dx = Math.max(x0 - x, 0, x - x1), dy = Math.max(y0 - y, 0, y - y1);
       if (Math.hypot(dx, dy) < r || put.some((p) => Math.hypot(p.x - x, p.y - y) < p.r + r + 16)) continue;
       const far = Math.hypot((x - cx) * (phone ? 1 : 0.62), y - cy) + ((seed ^ (x * 7 + y * 13)) % 60) + (!phone && (x < cx) === (i % 2 > 0) ? 90 : 0); // near the search box, left and right in turn
@@ -840,10 +847,85 @@ function drawPool() {
     if (best) put.push({ ...c, ...best, r, seed, fs: one ? Math.max(12, Math.min(phone ? 13 : 14, (2 * r - 15) / c.name.length)) : 0 });
     return !!best;
   };
+  items.sort((a, b) => !!mine[b.id] - !!mine[a.id]);
   while (!items.every(place)) { put = []; if (size > 0.9) size -= 0.07; else h += 160; }
+  fit = [size, h / H];
   $("pool").style.height = `${h}px`;
-  $("pool").innerHTML = put.map((p, i) => `<button class="bub ${p.due ? "soon" : ""} ${fresh ? "pop" : ""}" data-go="${p.id}" style="left:${p.x - p.r}px;top:${p.y - p.r}px;width:${p.r * 2}px;height:${p.r * 2}px;--dx:${(p.seed % 9) - 4}px;--dy:${-6 - (p.seed % 5)}px;--t:${3.4 + (p.seed % 23) / 10}s;--w:${-(p.seed % 50) / 10}s;--i:${i * 70}ms"><b${p.fs ? ` style="font-size:${p.fs.toFixed(1)}px;white-space:nowrap"` : ""}>${esc(p.name)}</b>${p.due ? `<span>${p.due}</span>` : p.v ? `<span class="${p.v.tone}">${p.v.w}</span>` : ""}</button>`).join("");
+  $("pool").innerHTML = put.map((p, i) => `<div class="bub ${p.due ? "soon" : ""} ${fresh ? "pop" : ""}" style="left:${p.x - p.r}px;top:${p.y - p.r}px;width:${p.r * 2}px;height:${p.r * 2}px;--dx:${(p.seed % 9) - 4}px;--dy:${-6 - (p.seed % 5)}px;--t:${3.4 + (p.seed % 23) / 10}s;--w:${-(p.seed % 50) / 10}s;--i:${i * 70}ms"><button data-go="${p.id}" aria-keyshortcuts="Delete"><b${p.fs ? ` style="font-size:${p.fs.toFixed(1)}px;white-space:nowrap"` : ""}>${esc(p.name)}</b>${p.due ? `<span>${p.due}</span>` : p.v ? `<span class="${p.v.tone}">${p.v.w}</span>` : ""}</button><button class="x" data-pop="${p.id}" aria-label="${esc(p.name)}を消す">×</button></div>`).join("");
+  balls = put.map((p, i) => ({ id: p.id, x: p.x, y: p.y, r: p.r, vx: 0, vy: 0, el: $("pool").children[i] }));
+  room = { W, H, h, wide, x0: x0 + pad - 8, x1: x1 - pad + 8, y0: y0 + pad - 8, y1: y1 - pad + 8 };
+  $("pool").classList.toggle("tall", h > H);
+  for (const p of put) spots[p.id] = [p.x / W, p.y / H];
 }
+function editPool(on) { editing = on; $("pool").classList.toggle("edit", on); }
+// One frame: the held bubble follows the pointer, the others are pushed away, bounce and slow down.
+function roll() {
+  rolling = 0; const { W, h, x0, x1, y0, y1 } = room; let busy = !!held;
+  if (held) { const b = held.b, x = Math.min(W - b.r, Math.max(b.r, held.x)), y = Math.min(h - b.r, Math.max(b.r, held.y)); b.vx = b.vx * 0.5 + (x - b.x) * 0.5; b.vy = b.vy * 0.5 + (y - b.y) * 0.5; b.x = x; b.y = y; }
+  for (const b of balls) if (b !== held?.b) { b.x += b.vx; b.y += b.vy; b.vx *= 0.94; b.vy *= 0.94; }
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
+      const a = balls[i], b = balls[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, over = a.r + b.r + 4 - d; if (over <= 0) continue;
+      const nx = dx / d, ny = dy / d, fa = a === held?.b ? 0 : b === held?.b ? 1 : 0.5, fb = 1 - fa;
+      a.x -= nx * over * fa; a.y -= ny * over * fa; b.x += nx * over * fb; b.y += ny * over * fb;
+      const hit = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+      if (hit > 0) { a.vx -= nx * hit * 0.9 * fa; a.vy -= ny * hit * 0.9 * fa; b.vx += nx * hit * 0.9 * fb; b.vy += ny * hit * 0.9 * fb; }
+      if (over > 0.5) busy = true;
+    }
+    for (const b of balls) {
+      if (b === held?.b) continue;
+      const px = Math.min(x1, Math.max(x0, b.x)), py = Math.min(y1, Math.max(y0, b.y)); let dx = b.x - px, dy = b.y - py; const d = Math.hypot(dx, dy); // the search box is solid
+      if (d < b.r) {
+        if (d < 0.01) { const out = [[b.y - y0, 0, -1], [y1 - b.y, 0, 1], [b.x - x0, -1, 0], [x1 - b.x, 1, 0]].filter(([, ux, uy]) => (ux ? (ux < 0 ? x0 : W - x1) : uy < 0 ? y0 : h - y1) > b.r * 2).sort((m, n) => m[0] - n[0])[0] || [0, 0, 1]; dx = out[1]; dy = out[2]; b.x += dx * (out[0] + b.r); b.y += dy * (out[0] + b.r); }
+        else { dx /= d; dy /= d; b.x += dx * (b.r - d); b.y += dy * (b.r - d); }
+        const hit = b.vx * dx + b.vy * dy; if (hit < 0) { b.vx -= 1.7 * hit * dx; b.vy -= 1.7 * hit * dy; }
+      }
+      if (b.x < b.r || b.x > W - b.r) { b.x = Math.min(W - b.r, Math.max(b.r, b.x)); b.vx *= -0.7; }
+      if (b.y < b.r || b.y > h - b.r) { b.y = Math.min(h - b.r, Math.max(b.r, b.y)); b.vy *= -0.7; }
+    }
+  }
+  for (const b of balls) { if (Math.hypot(b.vx, b.vy) > 0.08) busy = true; b.el.style.left = `${(b.x - b.r).toFixed(1)}px`; b.el.style.top = `${(b.y - b.r).toFixed(1)}px`; }
+  if (busy && performance.now() < room.until) { rolling = requestAnimationFrame(roll); return; }
+  for (const b of balls) spots[b.id] = [+(b.x / W).toFixed(4), +(b.y / room.H).toFixed(4)];
+  ME.pos = { ...ME.pos, [room.wide]: Object.fromEntries(Object.entries(spots).filter(([id]) => L[id] && !L[id].gone).concat([["_", fit]])) }; save(ME, "me");
+}
+const push2 = () => { room.until = held ? Infinity : performance.now() + 4000; if (!rolling) rolling = requestAnimationFrame(roll); };
+let quietUntil = 0; // the click that follows a drag or a long press must not open the company
+$("pool").addEventListener("pointerdown", (e) => {
+  if (!held) quietUntil = 0;
+  const face = e.target.closest("[data-go]"), b = face && balls.find((x) => x.id === face.dataset.go);
+  if (!b || e.button || held) return;
+  held = { b, id: e.pointerId, sx: e.clientX, sy: e.clientY, x: b.x, y: b.y, bx: b.x, by: b.y, moved: false };
+  held.timer = setTimeout(() => { if (held && !held.moved) { held.long = true; quietUntil = Infinity; editPool(true); navigator.vibrate?.(15); } }, 550);
+});
+addEventListener("pointermove", (e) => {
+  if (!held || e.pointerId !== held.id) return;
+  const dx = e.clientX - held.sx, dy = e.clientY - held.sy;
+  if (!held.moved) { if (Math.hypot(dx, dy) < 7) return; held.moved = true; clearTimeout(held.timer); quietUntil = Infinity; held.b.el.classList.add("held"); try { $("pool").setPointerCapture(held.id); } catch {} hideTip(); }
+  held.x = held.bx + dx; held.y = held.by + dy; held.last = performance.now(); push2();
+});
+for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (e) => {
+  if (!held || e.pointerId !== held.id) return;
+  const { b, moved, long, last } = held; clearTimeout(held.timer); held = null; b.el.classList.remove("held");
+  if (moved || long) quietUntil = performance.now() + 350;
+  if (moved) { if (calm.matches || performance.now() - last > 90) b.vx = b.vy = 0; const v = Math.hypot(b.vx, b.vy); if (v > 32) { b.vx *= 32 / v; b.vy *= 32 / v; } push2(); }
+  else setTimeout(drawPool, 60); // after the click, which needs the button to still be there
+});
+$("pool").addEventListener("contextmenu", (e) => { if (e.target.closest(".bub")) e.preventDefault(); });
+function burst(id) {
+  const b = balls.find((x) => x.id === id), c = L[id]; if (!b || !c) return;
+  b.el.classList.add("burst"); setTimeout(() => { if (L[id] === c) remove(c); if (balls.length < 1) editPool(false); }, calm.matches ? 0 : 260);
+}
+addEventListener("click", (e) => {
+  const inPool = e.target.closest?.("#pool"), x = e.target.closest?.("[data-pop]");
+  if (inPool && performance.now() < quietUntil) { e.stopPropagation(); e.preventDefault(); return; }
+  if (x) { e.stopPropagation(); burst(x.dataset.pop); return; }
+  if (editing && !e.target.closest?.("#toast")) { editPool(false); if (inPool) { e.stopPropagation(); e.preventDefault(); } }
+}, true);
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && editing) editPool(false);
+  const id = e.target.closest?.("#pool [data-go]")?.dataset.go; if (id && (e.key === "Delete" || e.key === "Backspace")) { e.preventDefault(); burst(id); }
+});
 new ResizeObserver(() => drawPool()).observe(document.querySelector("header")); addEventListener("resize", drawPool);
 let shown = "";
 function draw(fields = true) {
@@ -891,7 +973,7 @@ $("sel").addEventListener("change", (e) => { const id = e.target.value; e.target
 $("sel").addEventListener("focusout", () => setTimeout(() => cur === "vs" && drawCompare()));
 $("del").onclick = () => remove(now());
 function remove(c) {
-  const old = clone(c), back = cur === "list" ? cur : c.id;
+  const old = clone(c), back = cur === "list" ? cur : cur && c.id;
   for (const p of [...Object.keys(PARTS), "match"]) runs[`${c.id}:${p}`]?.ctl.abort();
   L[c.id] = { id: c.id, gone: true, at: c.at }; save(L[c.id], c.id, 0); if (cur !== "list") cur = ""; document.activeElement?.blur(); draw();
   toast("会社を消しました", () => { old.at = L[old.id].at; L[old.id] = old; save(old, old.id, 0); cur = back; draw(); });
