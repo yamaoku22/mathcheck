@@ -83,25 +83,14 @@ const askMatch = (c) => `就活生の志望動機づくりを手伝ってくだ�
 const slim = (o) => { const { sources, found, ...rest } = o || {}; return rest; };
 
 // ---------- state: one record per company, plus the person's own notes ----------
-const SAMPLE = {
-  id: "sample", name: "架空食品株式会社", sample: true, status: 1, due: "", what: "", memo: "", role: "", at: 0, when: "",
-  biz: { name: "架空食品株式会社", industry: "食品メーカー", summary: "冷凍食品をつくり、スーパーと外食チェーンに売る会社", segments: [{ name: "家庭用冷凍食品", share: 62, what: "スーパー向けの冷凍ぎょうざなど" }, { name: "業務用", share: 30, what: "外食や給食に納める食材" }, { name: "海外", share: 8, what: "東南アジアでの製造と販売" }],
-    finance: [{ year: 2023, revenue: 820, profit: 41 }, { year: 2024, revenue: 870, profit: 38 }, { year: 2025, revenue: 940, profit: 52 }], finance_note: "連結、3月期、営業利益",
-    balance: { asof: "2025年3月期", bank: false, assets: 780, equity_ratio: 46.5, retained: 265 }, clients: { t: "最大の取引先は架空スーパーで、売上の18%" }, loss: { t: "2024年は原材料の値上がりで減益。翌年に値上げして回復", once: true }, focus: { t: "家庭用が6割。業務用も黒字で、1つには頼りきっていない" },
-    strengths: [{ t: "冷凍ぎょうざで高いシェア", why: "主力商品だけで売上の4割" }], risks: [{ t: "原材料の値上がりに弱い", why: "2024年は増収でも減益" }], rivals: [{ name: "架空フーズ", diff: "業務用が中心で、家庭用の知名度は低い" }], plan: { t: "海外の売上比率を2030年に20%へ" }, sources: [] },
-  job: { work: { salary: { v: "612万円", asof: "2025年3月期" }, overtime: { v: "月18時間", asof: "2024年度" }, tenure: { v: "14.2年", asof: "2025年3月期" } }, hiring: [{ t: "夏インターン", v: "商品企画の体験、5日間" }], people: { t: "現場に足を運んで考える人" }, news: [{ date: "2025-09", t: "ベトナムに新工場を建てると発表" }], questions: ["海外比率20%に向けて、若手はどんな関わり方をしますか？"], sources: [] },
-  deep: { must: [{ t: "値上げを進めながら家庭用のシェアを守れるかが焦点", why: "利益の6割を家庭用が支えている" }], facts: { market: { v: "国内の冷凍食品は約7,800億円で、年2%ほど伸びている", asof: "2025年" }, position: { v: "家庭用冷凍ぎょうざで2位、シェア24%", asof: "2025年" }, owner: { v: "東証プライム上場。創業家が18%を持つ", asof: "2025年3月" } }, terms: [{ t: "PB", why: "スーパーなどが自社の名前で売る商品" }], sources: [] },
-  sel: { facts: { flow: { v: "ES → Webテスト → 面接3回 → 内定", asof: "28卒" }, test: { v: "体験談：玉手箱", asof: "27卒" } }, sources: [] },
-  life: { facts: { first: { v: "営業と生産に分かれ、最初の3年は全国の支店か工場", asof: "2025年" }, holiday: { v: "124日", asof: "2025年度" } }, sources: [] },
-};
 const KEY = "kigyo-v1";
 let L = {}, ME = { me: "", want: "", at: 0 }, cur = "", prev = null;
 const live = () => Object.values(L).filter((c) => !c.gone).sort((a, b) => (b.made || 0) - (a.made || 0));
-const now = () => (L[cur] && !L[cur].gone ? L[cur] : live()[0] || SAMPLE);
+const now = () => (L[cur] && !L[cur].gone ? L[cur] : null); // null: the opening screen, search only
 
 let col = null, ready = false;
 const timers = {}, queue = {};
-function keep() { try { localStorage.setItem(KEY, JSON.stringify({ L, ME, cur })); } catch {} }
+function keep() { try { localStorage.setItem(KEY, JSON.stringify({ L, ME })); } catch {} }
 function save(rec, id, wait = 1000) {
   rec.at = Math.max(Date.now(), (rec.at || 0) + 1);
   keep();
@@ -194,7 +183,7 @@ async function connectDesktop() {
   try { desk = await claude.use("desktop"); } catch {}
   if (desk?.app) {
     const cv = Object.assign(document.createElement("canvas"), { width: 256, height: 256 }), g = cv.getContext("2d");
-    g.fillStyle = "#b8f5d0"; g.beginPath(); g.roundRect(12, 12, 232, 232, 52); g.fill();
+    g.fillStyle = "#a9f0c9"; g.beginPath(); g.roundRect(12, 12, 232, 232, 52); g.fill();
     g.fillStyle = "#0a0a0a"; for (const [x, h] of [[62, 56], [108, 92], [154, 128]]) g.fillRect(x, 196 - h, 34, h);
     g.fillStyle = "#fff"; g.fillRect(40, 148, 176, 8);
     desk.app.dock.setIcon(cv.toDataURL("image/png")).catch(() => {});
@@ -212,7 +201,7 @@ $("f").onsubmit = (e) => {
   if (!name || !canSearch) return;
   let c = live().find((x) => x.name === name || x.biz?.name === name);
   if (!c) { c = { id: uid(), name, status: 0, due: "", what: "", memo: "", role: "", made: Date.now() }; L[c.id] = c; save(c, c.id, 0); }
-  $("q").value = ""; $("q").blur(); cur = c.id; draw();
+  $("q").value = ""; $("q").blur(); cur = c.id; draw(); scrollTo(0, 0);
   const need = Object.keys(PARTS).filter((p) => !c[p]);
   if (need.length) search(c, need); else toast("前に調べた結果です。新しくするには「調べ直す」を押してください");
 };
@@ -244,7 +233,6 @@ const points = (o, items) => `<ul>${items.map((x) => `<li><b>${esc(x.t || x.name
 const block = (title, body, empty = "見つかりませんでした。") => `<div><h3>${title}</h3>${body || `<p class="mute">${empty}</p>`}</div>`;
 const last = (c) => list(c.biz?.finance).filter((y) => number(y.revenue) !== null).sort((a, b) => a.year - b.year);
 function status(c) {
-  if (c.sample) return "";
   const all = Object.keys(PARTS), key = (p) => `${c.id}:${p}`, names = (ps) => ps.map((p) => PARTS[p]).join("、");
   const on = all.filter((p) => runs[key(p)]), bad = all.filter((p) => !runs[key(p)] && errors[key(p)]), none = all.filter((p) => !c[p] && !runs[key(p)] && !errors[key(p)]);
   const same = [...new Set(bad.map((p) => errors[key(p)]))];
@@ -263,19 +251,19 @@ function drawTop(c) {
   const name = esc(b?.name || c.name).replace(/株式会社|合同会社|有限会社/, "<small>$&</small>");
   $("top").innerHTML = `<div class="who"><div><h2>${name}</h2><p class="say">${esc(b?.summary || "")}</p></div>
     ${facts.length ? `<div class="facts">${facts.map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join("")}</div>` : ""}
-    <div class="act"><span class="mute">${c.sample ? "架空の会社の見本です。会社名を入れると本物を調べます。" : [b?.industry, c.when && `${c.when}に調査`].filter(Boolean).map(esc).join("、")}</span>${!c.sample && canSearch && !busy && any ? `<button data-again>調べ直す</button>` : ""}</div></div>
-    <div class="sales">${b?.note ? `<p class="warn">${esc(b.note)}</p>` : ""}${st}${fin.length ? `<h3>売上と利益の推移</h3><div class="cols">${fin.map((x) => `<div><div class="t"><b>${oku(x.revenue)}</b><span>利益 ${oku(x.profit)}</span><i style="height:${Math.max(0, (x.revenue / top) * 78)}%"></i></div><span>${esc(x.year)}年</span></div>`).join("")}</div><p class="mute">${esc(b.finance_note)}${src(b, b.finance_src)}</p>` : st ? "" : `<p class="mute">業績の数字は見つかりませんでした。</p>`}</div>`;
+    <div class="act"><span class="mute">${[b?.industry, c.when && `${c.when}に調査`].filter(Boolean).map(esc).join("、")}</span>${canSearch && !busy && any ? `<button data-again>調べ直す</button>` : ""}</div></div>
+    <div class="sales card">${b?.note ? `<p class="warn">${esc(b.note)}</p>` : ""}${st}${fin.length ? `<h3>売上と利益の推移</h3><div class="cols">${fin.map((x) => `<div><div class="t"><b>${oku(x.revenue)}</b><span>利益 ${oku(x.profit)}</span><i style="height:${Math.max(0, (x.revenue / top) * 78)}%"></i></div><span>${esc(x.year)}年</span></div>`).join("")}</div><p class="mute">${esc(b.finance_note)}${src(b, b.finance_src)}</p>` : st ? "" : `<p class="mute">業績の数字は見つかりませんでした。</p>`}</div>`;
 }
 function topics(c, part) {
   const d = c[part]; if (!d) return [];
   const got = ([k]) => d.facts?.[k]?.v, groups = Object.entries(TOPICS[part]).map(([g, o]) => [g, Object.entries(o)]);
   const missing = groups.flatMap(([, o]) => o.filter((x) => !got(x))).map(([, t]) => t.replace(/（.*）/, ""));
   return [...groups.map(([g, o]) => block(g, o.some(got) && `<ul>${o.filter(got).map(([k, t]) => `<li class="f"><span class="k">${t.replace(/（.*）/, "")}</span>${esc(d.facts[k].v)}${d.facts[k].asof ? ` <span class="mute">${esc(d.facts[k].asof)}</span>` : ""}${src(d, d.facts[k].src)}</li>`).join("")}</ul>`)),
-    missing.length && !c.sample ? `<div><h3>見つからなかったこと</h3><p class="mute">${missing.join("、")}。説明会やOB・OG訪問で聞く候補にできます。</p></div>` : ""].filter(Boolean);
+    missing.length ? `<div><h3>見つからなかったこと</h3><p class="mute">${missing.join("、")}。説明会やOB・OG訪問で聞く候補にできます。</p></div>` : ""].filter(Boolean);
 }
 function drawReport(c) {
   const b = c.biz, j = c.job, d = c.deep, out = [], jump = [];
-  const part = (id, title, items) => { if (items.length) { jump.push([id, title]); out.push(`<section id="${id}" class="band sec"><div class="in"><h2>${title}</h2><div class="flow">${items.join("")}</div></div></section>`); } };
+  const part = (id, title, items) => { if (items.length) { jump.push([id, title]); out.push(`<section id="${id}" ><h2>${title}</h2><div class="flow">${items.join("")}</div></section>`); } };
   if (d) part("s-must", "要点", [list(d.must).length && `<div class="lead">${points(d, list(d.must))}</div>`, list(d.terms).length && block("知っておく言葉", points(d, list(d.terms)))].filter(Boolean));
   if (b) {
     const seg = list(b.segments);
@@ -283,7 +271,7 @@ function drawReport(c) {
     const old = !("balance" in b);
     const bank = b.balance?.bank === true;
     jump.push(["s-safe", "安全度"]);
-    out.push(`<section id="s-safe" class="band sec deep"><div class="in"><h2>つぶれにくい会社か</h2><div class="tanks">${checks(c).map((x) => `<div><div><h3>${x.t}</h3><p class="mute">${x.what}</p></div><div><strong>${x.v === null ? "–" : `${x.v.toFixed(1)}<small>%</small>`}</strong></div><div><div class="tank"><i style="height:${Math.min(100, Math.max(0, x.v || 0))}%"></i>${bank ? "" : `<div class="goal" style="bottom:30%"></div><span>30%</span>`}</div><p class="say ${x.good ? "good" : ""}" style="margin-top:12px">${x.say}</p></div></div>`).join("")}</div>
+    out.push(`<section id="s-safe" ><div class="deep"><h2>つぶれにくい会社か</h2><div class="tanks">${checks(c).map((x) => `<div><div><h3>${x.t}</h3><p class="mute">${x.what}</p></div><div><strong>${x.v === null ? "–" : `${x.v.toFixed(1)}<small>%</small>`}</strong></div><div><div class="tank"><i style="height:${Math.min(100, Math.max(0, x.v || 0))}%"></i>${bank ? "" : `<div class="goal" style="bottom:30%"></div><span>30%</span>`}</div><p class="say2 ${x.good ? "good" : ""}">${x.say}</p></div></div>`).join("")}</div>
       <p class="mute">${bank ? "銀行や保険などはお金を預かる商売なので、30%の目安では判断できません。同業どうしで比べてください。" : "点線が目安の30%。営業利益率は10%を超えれば良い水準です。商社や小売のように、もともと利益率が低い業界もあるので、同業どうしで比べてください。"}${src(b, b.balance?.src)} <a class="s" href="https://www.buffett-code.com/" target="_blank" rel="noopener">バフェット・コードで確かめる</a></p>
       ${inside.length ? `<ul class="trio">${inside.map(([t, o]) => `<li><b>${t}</b>${esc(o.t)}${src(b, o.src)}</li>`).join("")}</ul>` : old ? `<p class="mute">売上の偏りや赤字の理由は「調べ直す」で出ます。</p>` : ""}</div></section>`);
     part("s-biz", "事業", [`${block("何で稼いでいるか", seg.length && `<ul>${seg.map((s) => `<li class="row"><div><b>${esc(s.name)}</b><em>${number(s.share) === null ? "" : `${s.share}%`}</em></div>${number(s.share) === null ? "" : `<div class="meter"><i style="width:${Math.min(100, Math.max(0, s.share))}%"></i></div>`}<span class="mute">${esc(s.what)}</span></li>`).join("")}</ul>`)}
@@ -304,8 +292,8 @@ function drawReport(c) {
 }
 function drawMatch(c) {
   const k = `${c.id}:match`, m = c.match;
-  $("match").disabled = !!runs[k] || c.sample || !sample;
-  $("m-msg").innerHTML = runs[k] ? `考えています（<span data-since="${runs[k].since}">0秒</span>） <button data-stop="${k}">やめる</button>` : errors[k] ? esc(errors[k]) : c.sample ? "先に会社を調べてください。" : "";
+  $("match").disabled = !!runs[k] || !sample;
+  $("m-msg").innerHTML = runs[k] ? `考えています（<span data-since="${runs[k].since}">0秒</span>） <button data-stop="${k}">やめる</button>` : errors[k] ? esc(errors[k]) : "";
   $("m-out").innerHTML = !m ? "" : `${list(m.links).length ? `<h3>結びつく点</h3><ul>${list(m.links).map((l) => `<li><b>${esc(l.mine)} × ${esc(l.theirs)}</b>${esc(l.say)}</li>`).join("")}</ul>` : ""}
     ${list(m.gaps).length ? `<h3>まだ弱いところ</h3><ul>${list(m.gaps).map((g) => `<li>${esc(g)}</li>`).join("")}</ul>` : ""}
     ${m.draft ? `<h3>下書き（${String(m.draft).length}字）</h3><p style="white-space:pre-wrap">${esc(m.draft)}</p><div><button id="copy">下書きをコピー</button></div>` : ""}
@@ -318,23 +306,24 @@ function dueText(c) {
   return `${m}/${d} ${esc(c.what)}（${n < 0 ? "過ぎました" : n === 0 ? "今日" : `あと${n}日`}）`;
 }
 function drawCompare() {
-  const cs = live().length ? [...live()].sort((a, b) => (a.due || "9") < (b.due || "9") ? -1 : 1) : [SAMPLE];
+  const cs = live().sort((a, b) => ((a.due || "9") < (b.due || "9") ? -1 : 1));
+  $("vs").hidden = cs.length < 2;
   const rows = [["状況", (c) => STATUS[c.status]], ["次の締切", dueText], ["業界", (c) => esc(c.biz?.industry || "–")],
-    ["売上", (c) => oku(last(c).at(-1)?.revenue)], ...[0, 1, 2].map((i) => [checks(SAMPLE)[i].t, (c) => { const x = checks(c)[i]; return x.v === null ? "–" : `<b>${x.text}</b><br><span class="mute">${x.say}</span>`; }]),
+    ["売上", (c) => oku(last(c).at(-1)?.revenue)], ...[0, 1, 2].map((i) => [checks({})[i].t, (c) => { const x = checks(c)[i]; return x.v === null ? "–" : `<b>${x.text}</b><br><span class="mute">${x.say}</span>`; }]),
     ...Object.entries(WORK).map(([k, t]) => [t, (c) => esc(c.job?.work?.[k]?.v || "–")])];
   $("cmp").innerHTML = `<thead><tr><th class="name"></th>${cs.map((c) => `<th><button data-go="${c.id}">${esc(c.biz?.name || c.name)}</button></th>`).join("")}</tr></thead><tbody>${rows.map(([t, f]) => `<tr><th class="name">${t}</th>${cs.map((c) => `<td>${f(c)}</td>`).join("")}</tr>`).join("")}</tbody>`;
 }
 let shown = "";
 function draw(fields = true) {
-  const c = now(); cur = c.id;
-  const look = c.id + !!c.biz;
+  const c = now(), look = c ? c.id + !!c.biz : "home";
   if (look !== shown) { shown = look; document.body.classList.add("enter"); setTimeout(() => document.body.classList.remove("enter"), 1000); }
+  document.body.classList.toggle("home", !c);
   $("go").disabled = !canSearch;
-  $("chips").innerHTML = live().map((x) => `<button data-go="${x.id}" aria-current="${x.id === c.id}">${esc(x.biz?.name || x.name)}</button>`).join("");
+  $("chips").innerHTML = live().map((x) => `<button data-go="${x.id}" aria-current="${x.id === c?.id}">${esc(x.biz?.name || x.name)}</button>`).join("");
   $("chips").hidden = !live().length;
+  if (!c) return;
   drawTop(c); drawReport(c); drawMatch(c); drawCompare();
   $("t-head").textContent = `選考の記録：${c.biz?.name || c.name}`;
-  for (const id of ["status", "due", "what", "memo", "role", "del"]) $(id).disabled = !!c.sample;
   if (fields) {
     for (const id of ["status", "due", "what", "memo", "role"]) if (document.activeElement !== $(id)) $(id).value = c[id] ?? "";
     for (const id of ["me", "want"]) if (document.activeElement !== $(id)) $(id).value = ME[id];
@@ -342,7 +331,7 @@ function draw(fields = true) {
 }
 $("status").innerHTML = STATUS.map((s, i) => `<option value="${i}">${s}</option>`).join("");
 for (const id of ["status", "due", "what", "memo", "role"]) $(id).addEventListener("input", (e) => {
-  const c = now(); if (c.sample) return;
+  const c = now(); if (!c) return;
   c[id] = id === "status" ? Number(e.target.value) : e.target.value; save(c, c.id); drawCompare();
 });
 for (const id of ["me", "want"]) $(id).addEventListener("input", (e) => { ME[id] = e.target.value; save(ME, "me"); });
@@ -361,7 +350,8 @@ $("del").onclick = () => {
 document.addEventListener("click", async (e) => {
   const t = e.target.closest("button"); if (!t) return;
   const c = now();
-  if (t.dataset.go) { if (t.dataset.go !== "sample") { document.activeElement?.blur(); cur = t.dataset.go; keep(); draw(); scrollTo(0, 0); } }
+  if (t.id === "home") { cur = ""; draw(); scrollTo(0, 0); $("q").focus(); }
+  else if (t.dataset.go) { document.activeElement?.blur(); cur = t.dataset.go; draw(); scrollTo(0, 0); }
   else if (t.dataset.stop) t.dataset.stop.split(",").forEach((k) => runs[k]?.ctl.abort());
   else if (t.dataset.retry) search(c, t.dataset.retry.split(","));
   else if ("again" in t.dataset) search(c, Object.keys(PARTS));
@@ -374,8 +364,8 @@ function start(data) {
   for (const s of [saved, data]) if (s?.L) {
     for (const [id, r] of Object.entries(s.L)) if ((r.at || 0) >= (L[id]?.at || 0)) L[id] = r;
     if (s.ME?.at >= ME.at) ME = s.ME;
-    cur = s.cur || cur;
   }
+  cur = data?.cur || "";
   if (data?.q) $("q").value = data.q;
   draw();
   if (self.claude?.use) { connect(); connectSample(); connectDesktop(); }
