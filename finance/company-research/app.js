@@ -240,10 +240,12 @@ const fold = (t) => t.normalize("NFKC").toLowerCase().replace(/[ァ-ヶ]/g, (c) 
 let book = null, picks = [], at = -1;
 const names = () => (book ??= (self.COMPANIES || "").split("\n").filter(Boolean).map((l) => { const [name, yomi, words, field, code, tier] = l.split("\t"); return { name, k: fold(name), yomi, words: words.split(" "), field, code, tier: +tier }; }));
 // Securities code of a listed company, for its Buffett Code page; "" when unlisted or unknown.
+const codes = new Map();
 function codeOf(c) {
   if (!self.COMPANIES) return "";
-  const ks = [c.name, c.biz?.name].filter(Boolean).map((n) => fold(String(n)));
-  return names().find((x) => x.code && ks.includes(x.k))?.code || "";
+  const id = `${c.name}|${c.biz?.name || ""}`;
+  if (!codes.has(id)) { const ks = [c.name, c.biz?.name].filter(Boolean).map((n) => fold(String(n))); codes.set(id, names().find((x) => x.code && ks.includes(x.k))?.code || ""); }
+  return codes.get(id);
 }
 const buffett = (code) => `https://www.buffett-code.com/${code ? `company/${code}/` : ""}`;
 document.querySelector('script[src="companies.js"]')?.addEventListener("load", () => draw(false));
@@ -391,10 +393,19 @@ const when = (s) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || ""), t = m ?
 const md = (t) => { const d = new Date(t); return `${d.getUTCFullYear()}/${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
 const yen = (v) => `${v.toLocaleString("ja-JP", { maximumFractionDigits: 1 })}円`;
 const signed = (v) => `${v > 0 ? "+" : ""}${v.toFixed(1)}%`;
+// Daily closes from J-Quants (fetch_prices.py), one file per first two characters of the code, loaded when first needed.
+const asked = new Set();
+function official(c) {
+  const code = codeOf(c), k = code.slice(0, 2), f = self.PX?.[k];
+  if (f) return f.d.flatMap((d, i) => (f.c[code]?.[i] > 0 ? [{ x: when(d), y: f.c[code][i] }] : []));
+  if (code && !asked.has(k)) { asked.add(k); const s = document.createElement("script"); s.src = `px/${encodeURIComponent(k)}.js`; s.onload = () => draw(false); document.head.append(s); }
+  return [];
+}
 // Only closes that were found with a date; one per day, oldest first, at most about 13 months back.
 function prices(c) {
   const byDay = new Map();
   for (const p of list(c.inv?.prices)) { const x = when(p.date), y = number(p.close); if (x !== null && y > 0) byDay.set(x, { x, y, src: p.src }); }
+  for (const p of official(c)) byDay.set(p.x, p);
   for (const [d, y] of Object.entries(obj(c.daily) || {})) { const x = when(d); if (x !== null && y > 0) byDay.set(x, { x, y }); } // pasted by the person: wins over search
   const all = [...byDay.values()].sort((a, b) => a.x - b.x), end = all.at(-1)?.x;
   return all.filter((p) => end - p.x <= 400 * DAY);
@@ -445,8 +456,8 @@ function stockTip(ps, moves, x) {
     ...moves.filter((m) => m.x !== null && m.x <= x && m.x > (before?.x ?? -Infinity)).map((m) => [`番号${m.n}：${m.t}`, ""])];
 }
 function drawStock(c) {
-  const v = c.inv, code = codeOf(c);
-  if (v.listed === false) return `<div class="card"><p>株式を上場していないので、株価はありません。${v.unlisted_note ? esc(v.unlisted_note) : ""}</p></div>`;
+  const v = c.inv || {}, code = codeOf(c), px = official(c).at(-1)?.x;
+  if (v.listed === false && !px) return `<div class="card"><p>株式を上場していないので、株価はありません。${v.unlisted_note ? esc(v.unlisted_note) : ""}</p></div>`;
   const all = prices(c), end = all.at(-1), dense = [30, 90, 180].filter((d) => all.filter((p) => end.x - p.x <= d * DAY).length >= 8 && all[0].x < end.x - d * DAY), cut = dense.includes(span) ? span : 0;
   const ps = cut ? all.filter((p) => end.x - p.x <= cut * DAY) : all, up = change(ps), days = Object.keys(obj(c.daily) || {}).sort();
   const moves = list(v.moves).map((m, i) => ({ ...m, n: i + 1, x: when(m.date) }));
@@ -457,15 +468,15 @@ function drawStock(c) {
   return `<div class="card stock"><div class="quote"><div>${end ? `<p class="mute">${md(end.x)}の終値${src(v, end.src)}</p>${up === null ? "" : `<span class="say2">${md(ps[0].x)}から ${signed(up)}</span>`}` : `<p>日付のわかる株価が見つかりませんでした。下の貼り付けでグラフにできます。</p>`}</div>
       ${dense.length ? `<div class="act spans" role="group" aria-label="期間">${[...dense, 0].map((d) => `<button data-span="${d}" aria-pressed="${d === cut}">${d ? `${d / 30}か月` : "全部"}</button>`).join("")}</div>` : ""}</div>
     ${ps.length > 2 ? `${plot([{ name: label(c), color: "var(--hot)", pts: ps }], { fmt: yen, tell: (x) => stockTip(ps, moves, x), marks: moves.filter((m) => m.x !== null).map((m) => ({ ...m, say: { t: `${m.n}　${m.date}`, v: [[String(m.t || ""), number(m.pct) === null ? "" : signed(m.pct)], [String(m.why || ""), ""]] } })), alt: `株価の動き。${md(ps[0].x)} ${yen(ps[0].y)}から${md(end.x)} ${yen(end.y)}まで` })}
-      <p class="mute">グラフに触れると、その日の値が出ます。終値がわかっている${ps.length}日分を結んだ線で、間が空いているところの上げ下げは出ていません。番号は下の「動いた理由」と対応しています。</p>` : ""}
+      <p class="mute">グラフに触れると、その日の値が出ます。${px ? `${md(px)}までは毎日の終値（J-Quants）です。${end.x > px ? "そのあとは、検索か貼り付けでわかった日だけを結んでいます。" : "公式データは12週間おくれで届きます。"}` : `終値がわかっている${ps.length}日分を結んだ線で、間が空いているところの上げ下げは出ていません。`}${moves.length ? "番号は下の「動いた理由」と対応しています。" : ""}</p>` : ""}
     ${v.split ? `<p class="warn">株式分割：${esc(v.split)}</p>` : jumpy ? `<p class="warn">となりあう株価が2倍以上違います。株式分割などで、値の基準がそろっていないかもしれません。</p>` : ""}
-    <details id="paste" ${pasteOpen ? "open" : ""}><summary>${days.length ? `毎日の株価を足す（いま${days.length}日分）` : "毎日の株価でグラフにする"}</summary><div class="paste">
+    <details id="paste" ${pasteOpen ? "open" : ""}><summary>${days.length ? `毎日の株価を足す（いま${days.length}日分）` : px ? `${md(px)}よりあとの株価を足す` : "毎日の株価でグラフにする"}</summary><div class="paste">
       <ol><li>${code ? `<a href="https://finance.yahoo.co.jp/quote/${code}.T/history" target="_blank" rel="noopener">Yahoo!ファイナンスの時系列</a>` : "Yahoo!ファイナンスの時系列"}を開く</li><li>日付と終値が並んだ表を選んでコピーする</li><li>下に貼り付ける。表に続きのページがあれば、同じように足していけます</li></ol>
       <label>コピーした表<textarea id="table" rows="4" placeholder="2026年12月30日　5,000　5,050　4,980　5,010　…"></textarea></label>
       <div class="act"><button class="main" id="use-table">グラフに入れる</button>${days.length ? `<button id="drop-table">貼った株価を消す</button>` : ""}</div></div></details>
     ${ps.length ? `<details><summary>株価を表で見る</summary><ul class="closes">${[...ps].reverse().map((p) => `<li>${md(p.x)}<b>${yen(p.y)}</b>${src(v, p.src)}</li>`).join("")}</ul></details>` : ""}
     ${code ? `<p class="mute">今の株価と細かいチャート： ${out.map(([t, u]) => `<a class="s" href="${u}" target="_blank" rel="noopener">${t}</a>`).join("　")}</p>` : ""}</div>
-    <div class="card"><h3>動いた理由として考えられるニュース</h3>${moves.length ? `<ol class="moves">${moves.map((m) => `<li id="mv${m.n}"><em>${m.n}</em><div><p class="mute">${esc(m.date)}</p><b>${number(m.pct) === null ? (m.up === true ? "上昇" : m.up === false ? "下落" : "") : signed(m.pct)} ${esc(m.t)}</b><p>${esc(m.why)}${src(v, m.src)}</p><span class="say2 ${m.sure === true ? "good" : ""}">${m.sure === true ? "記事が理由として報道" : "時期からの推測"}</span></div></li>`).join("")}</ol>` : `<p class="mute">見つかりませんでした。</p>`}</div>
+    <div class="card"><h3>動いた理由として考えられるニュース</h3>${moves.length ? `<ol class="moves">${moves.map((m) => `<li id="mv${m.n}"><em>${m.n}</em><div><p class="mute">${esc(m.date)}</p><b>${number(m.pct) === null ? (m.up === true ? "上昇" : m.up === false ? "下落" : "") : signed(m.pct)} ${esc(m.t)}</b><p>${esc(m.why)}${src(v, m.src)}</p><span class="say2 ${m.sure === true ? "good" : ""}">${m.sure === true ? "記事が理由として報道" : "時期からの推測"}</span></div></li>`).join("")}</ol>` : `<p class="mute">${c.inv ? "見つかりませんでした。" : "まだ調べていません。上の「更新する」で、値動きの理由と投資の数字を探します。"}</p>`}</div>
     <div class="flow">${block("投資の数字", stats.length && `<ul class="nums">${stats.map(([k, t]) => `<li><span class="k">${t}</span><b>${esc(v.stats[k].v)}</b><span class="mute">${esc(v.stats[k].asof)}</span>${src(v, v.stats[k].src)}</li>`).join("")}${end && code ? `<li><span class="k">100株買うのに必要な額</span><b>約${(end.y / 100).toLocaleString("ja-JP", { maximumFractionDigits: 1 })}万円</b></li>` : ""}</ul>`)}
       ${block("追い風になりそうなこと", list(v.pros).length && points(v, list(v.pros)))}${block("重しになりそうなこと", list(v.cons).length && points(v, list(v.cons)))}
       ${next ? block("次の決算", `<p><b>${esc(next.date || "日付は未確認")}</b><br>${esc(next.t || "")}${src(v, next.src)}</p>`) : ""}</div>
@@ -535,8 +546,8 @@ function headline(c, id) {
     return { text: "", lead: "つぶれにくい会社かを、3つの数字で見ます", art: `<span class="safe3">${x.map((y, i) => `<span><span>${y.t.replace("の割合", "")}</span><b>${y.text}</b><span class="gauge"><i style="width:${Math.min(100, Math.max(0, y.v || 0))}%"></i>${bank ? "" : `<s style="left:${GOAL[i]}%"></s>`}</span><em>${y.say}</em></span>`).join("")}</span>` };
   }
   if (id === "s-inv") {
-    const v = c.inv, ps = prices(c), up = change(ps), end = ps.at(-1);
-    if (v.listed === false) return { text: "上場していないので、株価はありません" };
+    const v = c.inv || {}, ps = prices(c), up = change(ps), end = ps.at(-1);
+    if (v.listed === false && !ps.length) return { text: "上場していないので、株価はありません" };
     const x0 = ps[0]?.x, dx = end?.x - x0 || 1, lo = Math.min(...ps.map((p) => p.y)), dy = Math.max(...ps.map((p) => p.y)) - lo || 1;
     return { big: end && yen(end.y), text: up === null ? "値動きの理由と投資の数字" : `${md(x0)}から${signed(up)}`, lead: list(v.moves)[0]?.t && `最近の大きな動き：${v.moves[0].t}`,
       facts: short([["株価", end && yen(end.y)], [x0 ? `${md(x0)}から` : "", up === null ? "" : signed(up)], ["PER", v.stats?.per?.v], ["配当利回り", v.stats?.yield?.v]]),
@@ -571,7 +582,7 @@ function drawReport(c) {
       <p class="mute">${bank ? "銀行や保険などはお金を預かる商売なので、30%の目安では判断できません。同業どうしで比べてください。" : "点線が目安です（営業利益率は10%、ほかの2つは30%）。商社や小売のように、もともと利益率が低い業界もあるので、同業どうしで比べてください。"}${past[1].length < 2 && past[0].length > 1 ? "過去の自己資本比率などは、見つかっていれば「更新する」で折れ線になります。" : ""}${src(b, b.balance?.src)} <a class="s" href="${buffett(codeOf(c))}" target="_blank" rel="noopener">バフェット・コードで確かめる</a></p>
       ${inside.length ? `<ul class="trio">${inside.map(([t, o]) => `<li><b>${t}</b>${esc(o.t)}${src(b, o.src)}</li>`).join("")}</ul>` : old ? `<p class="mute">売上の偏りや赤字の理由は「更新する」で出ます。</p>` : ""}</div>`;
   }
-  if (c.inv) body["s-inv"] = drawStock(c);
+  if (c.inv || prices(c).length) body["s-inv"] = drawStock(c);
   if (b) {
     const seg = list(b.segments);
     part("s-biz", "事業", [`${trendCard("売上の推移", yearly(last(c), (x) => x.revenue), oku)}${trendCard("営業利益の推移", yearly(last(c), (x) => number(x.profit)), oku)}${block("何で稼いでいるか", seg.length && `<ul>${seg.map((s) => `<li class="row"><div><b>${esc(s.name)}</b><em>${number(s.share) === null ? "" : `${s.share}%`}</em></div>${number(s.share) === null ? "" : `<div class="meter"><i style="width:${Math.min(100, Math.max(0, s.share))}%"></i></div>`}<span class="mute">${esc(s.what)}</span></li>`).join("")}</ul>`)}
