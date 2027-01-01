@@ -188,6 +188,24 @@ async function connectSample() {
   if (!canSearch) $("off").textContent = "この画面では検索が使えないため、新しく調べられません。Claudeのアプリかclaude.aiで、自分のアカウントで開いてください。";
   draw(false);
 }
+// The Claude desktop app can install this page as an app with its own window; elsewhere the button stays hidden.
+async function connectDesktop() {
+  let desk = null;
+  try { desk = await claude.use("desktop"); } catch {}
+  if (desk?.app) {
+    const cv = Object.assign(document.createElement("canvas"), { width: 256, height: 256 }), g = cv.getContext("2d");
+    g.fillStyle = "#4fb3e8"; g.beginPath(); g.roundRect(12, 12, 232, 232, 52); g.fill();
+    g.fillStyle = "#10223a"; for (const [x, h] of [[62, 56], [108, 92], [154, 128]]) g.fillRect(x, 196 - h, 34, h);
+    g.fillStyle = "#ff7a1a"; g.fillRect(48, 130, 160, 8);
+    desk.app.dock.setIcon(cv.toDataURL("image/png")).catch(() => {});
+    return;
+  }
+  const show = (state) => { $("install").hidden = state !== "available"; };
+  try { show(await desk?.install?.state()); } catch {}
+  $("install").onclick = () => desk.install.request().then((r) => {
+    if (r === "installed") { show(r); toast("アプリを入れています"); } else if (r !== "cancelled") toast("入れられませんでした。Claudeのデスクトップアプリで開いて試してください");
+  }, () => toast("入れられませんでした。もう一度試してください"));
+}
 $("f").onsubmit = (e) => {
   e.preventDefault();
   const name = $("q").value.normalize("NFKC").trim();
@@ -353,7 +371,7 @@ function start(data) {
   }
   if (data?.q) $("q").value = data.q;
   draw();
-  if (self.claude?.use) { connect(); connectSample(); }
+  if (self.claude?.use) { connect(); connectSample(); connectDesktop(); }
   else { $("off").hidden = false; $("off").textContent = "Claudeの中で開くと、会社を調べられます。"; }
 }
 self.claude?.hot?.snapshot?.(() => ({ L, ME, cur, q: $("q").value }));
