@@ -33,10 +33,16 @@ header{display:grid;gap:14px;padding-block:18px}
 #f input{border:0;background:none;outline:0;min-height:46px;padding-left:20px}#f button{min-height:46px;padding-inline:26px}
 .line{display:flex;gap:10px;align-items:center}#home{flex:none;display:flex;align-items:center;justify-content:center;gap:8px;height:58px;padding-inline:20px 24px;color:#fff;font-weight:700;background:radial-gradient(circle at 100% 0,#3557ff,#2447f500 75%),#14161c}#home:hover{background:radial-gradient(circle at 100% 0,#5874ff,#2447f566 90%),#14161c!important}#home svg{width:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}@media(max-width:600px){#home{width:58px;padding:0}#home span{display:none}#f button{padding-inline:20px}}body:not(.home) h1{display:none}
 .home #view,.home #home,.list #view,.vs #view,body:not(.list) #saved,body:not(.vs) #compare{display:none}
-.home{display:grid;place-items:center;background:radial-gradient(ellipse 90% 45% at 50% 112%,light-dark(#2447f5,#3454ff),light-dark(#9fb4ff99,#1b2a8055) 45%,transparent 75%) var(--bg)}
+.home{display:grid;place-items:center;background:radial-gradient(ellipse 90% 45% at 50% 112%,light-dark(#2447f5,#3454ff),light-dark(#9fb4ff99,#1b2a8055) 45%,transparent 75%) fixed var(--bg)}
 .home header{width:100%;max-width:660px;gap:24px;padding-bottom:16vh}.home h1{font-size:clamp(24px,3.4vw,34px);text-align:center;letter-spacing:-.02em}
 .home #f{box-shadow:0 16px 50px #15206026}
 .home .chips{flex-wrap:wrap;justify-content:center;padding:3px}.home .chips button{background:light-dark(#fff,#ffffff14)}.home #install{justify-self:center}
+#pool{display:none}.home{position:relative}.home header{position:relative;z-index:2}.home #pool{display:block;position:absolute;inset:0 0 auto;overflow:hidden}.floats.home header{padding-bottom:18px}
+.bub{position:absolute;display:grid;place-content:center;justify-items:center;gap:2px;padding:0 7px;border-radius:50%;text-align:center;line-height:1.35;background:radial-gradient(circle at 32% 24%,light-dark(#fff,#4a5690),light-dark(#eef2ff,#262d4d) 52%,light-dark(#cbd6ff,#1a1f36));box-shadow:0 14px 34px light-dark(#2447f526,#0006),inset 0 0 0 1px light-dark(#ffffffd9,#ffffff1f);animation:bob var(--t) ease-in-out var(--w) infinite alternate;transition:scale .25s,box-shadow .25s}
+.bub b{text-wrap:balance;font:700 14px/1.35 var(--big);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:auto-phrase}.bub span{font-size:12px;line-height:1.3;white-space:nowrap}.bub.soon{color:#fff;background:radial-gradient(circle at 30% 22%,#7c93ff,#2447f5 58%,#1a34c4)}
+.bub:hover:not(:disabled){background:radial-gradient(circle at 32% 24%,light-dark(#fff,#6474bd),light-dark(#dfe6ff,#323b66) 52%,light-dark(#afc0ff,#232a4a));scale:1.09;animation-play-state:paused;z-index:1}.bub.soon:hover:not(:disabled){background:radial-gradient(circle at 30% 22%,#93a6ff,#3557ff 58%,#2447f5)}
+.bub.pop{animation:bob var(--t) ease-in-out var(--w) infinite alternate,pop .6s cubic-bezier(.3,1.5,.5,1) var(--i) backwards}@keyframes bob{to{translate:var(--dx) var(--dy)}}@keyframes pop{from{scale:0;opacity:0}}
+@media(max-width:759px){.floats.home{place-items:start center}.floats.home header{padding-top:7vh}.bub b{font-size:13px}}
 
 #top{display:grid;gap:16px}
 .who{background:radial-gradient(circle at 100% 0,#3557ff,#2447f500 62%),#14161c;color:#fff;border-radius:var(--r);padding:clamp(22px,2.6vw,36px);display:grid;gap:28px;align-content:space-between}
@@ -126,6 +132,7 @@ details summary{padding:10px 0;cursor:pointer;font-weight:500}
   <div class="scroll chips" id="chips" aria-label="前に調べた会社"></div>
   <button id="install" hidden>デスクトップに入れる</button>
 </header>
+<nav id="pool" aria-label="調べた会社"></nav>
 <main id="view">
 <div id="top" aria-live="polite"></div>
 <div id="report"></div>
@@ -150,7 +157,7 @@ details summary{padding:10px 0;cursor:pointer;font-weight:500}
     <li>締切と選考の日程は変わりやすいので、会社の採用ページを正としてください。</li>
     <li>会社名の候補は、金融庁のEDINETに載っている会社（2027年1月1日時点）に、外資系などの人気企業を足したものです。候補に出ない会社も、名前を入れれば調べられます。</li>
     <li>3つの数字の目安は、楽待の財務分析セミナー（2026年12月10日）で教わったものです。会社の良し悪しを決めるものではなく、気になる点を見つけるために使ってください。</li>
-    <li>株価は検索で見つかった日と、自分で貼り付けた日の終値だけで、リアルタイムではありません。「時期からの推測」と付いた理由は、ニュースと値動きの時期が近いというだけで、原因とは限りません。</li>
+    <li>株価は検索で見つかった日、J-Quants（東証グループの公式データ、12週間おくれ）、自分で貼り付けた日の終値で、リアルタイムではありません。「時期からの推測」と付いた理由は、ニュースと値動きの時期が近いというだけで、原因とは限りません。</li>
     <li>このツールは株の売り買いを勧めるものではありません。投資の判断は、決算資料と証券会社の画面で確かめてから自分で行ってください。</li>
     <li>平均年収は有価証券報告書の数字が多く、持株会社では一部の社員だけの平均になり、高めに出ます。</li>
     <li>志望動機の下書きはそのまま出さず、自分の言葉に直してください。</li>

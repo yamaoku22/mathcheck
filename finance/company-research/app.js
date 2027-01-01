@@ -477,9 +477,9 @@ function drawStock(c) {
     ${ps.length ? `<details><summary>株価を表で見る</summary><ul class="closes">${[...ps].reverse().map((p) => `<li>${md(p.x)}<b>${yen(p.y)}</b>${src(v, p.src)}</li>`).join("")}</ul></details>` : ""}
     ${code ? `<p class="mute">今の株価と細かいチャート： ${out.map(([t, u]) => `<a class="s" href="${u}" target="_blank" rel="noopener">${t}</a>`).join("　")}</p>` : ""}</div>
     <div class="card"><h3>動いた理由として考えられるニュース</h3>${moves.length ? `<ol class="moves">${moves.map((m) => `<li id="mv${m.n}"><em>${m.n}</em><div><p class="mute">${esc(m.date)}</p><b>${number(m.pct) === null ? (m.up === true ? "上昇" : m.up === false ? "下落" : "") : signed(m.pct)} ${esc(m.t)}</b><p>${esc(m.why)}${src(v, m.src)}</p><span class="say2 ${m.sure === true ? "good" : ""}">${m.sure === true ? "記事が理由として報道" : "時期からの推測"}</span></div></li>`).join("")}</ol>` : `<p class="mute">${c.inv ? "見つかりませんでした。" : "まだ調べていません。上の「更新する」で、値動きの理由と投資の数字を探します。"}</p>`}</div>
-    <div class="flow">${block("投資の数字", stats.length && `<ul class="nums">${stats.map(([k, t]) => `<li><span class="k">${t}</span><b>${esc(v.stats[k].v)}</b><span class="mute">${esc(v.stats[k].asof)}</span>${src(v, v.stats[k].src)}</li>`).join("")}${end && code ? `<li><span class="k">100株買うのに必要な額</span><b>約${(end.y / 100).toLocaleString("ja-JP", { maximumFractionDigits: 1 })}万円</b></li>` : ""}</ul>`)}
+    ${!c.inv ? "" : `<div class="flow">${block("投資の数字", stats.length && `<ul class="nums">${stats.map(([k, t]) => `<li><span class="k">${t}</span><b>${esc(v.stats[k].v)}</b><span class="mute">${esc(v.stats[k].asof)}</span>${src(v, v.stats[k].src)}</li>`).join("")}${end && code ? `<li><span class="k">100株買うのに必要な額</span><b>約${(end.y / 100).toLocaleString("ja-JP", { maximumFractionDigits: 1 })}万円</b></li>` : ""}</ul>`)}
       ${block("追い風になりそうなこと", list(v.pros).length && points(v, list(v.pros)))}${block("重しになりそうなこと", list(v.cons).length && points(v, list(v.cons)))}
-      ${next ? block("次の決算", `<p><b>${esc(next.date || "日付は未確認")}</b><br>${esc(next.t || "")}${src(v, next.src)}</p>`) : ""}</div>
+      ${next ? block("次の決算", `<p><b>${esc(next.date || "日付は未確認")}</b><br>${esc(next.t || "")}${src(v, next.src)}</p>`) : ""}</div>`}
     <p class="mute">${v.when ? `${esc(v.when)}に調査。` : ""}売り買いを勧めるものではありません。株価はすぐ変わるので、注文の前に証券会社の画面と決算資料で確かめてください。</p>`;
 }
 function topics(c, part) {
@@ -685,6 +685,39 @@ function drawCards() {
   }).join("") || `<p class="mute">${all.length ? "当てはまる会社がありません。" : "まだ保存した会社はありません。会社を調べると、自動でここに保存されます。"}</p>`;
   $("to-vs").textContent = sel.length > 1 ? `${sel.length}社を比べる` : "会社を比べる"; $("to-vs").hidden = !all.length;
 }
+// ---------- home: researched companies as floating bubbles around the search box ----------
+let poolKey = "";
+function drawPool() {
+  const home = document.body.classList.contains("home"), all = home ? live() : [];
+  document.body.classList.toggle("floats", all.length > 0);
+  if (!all.length) { $("pool").innerHTML = poolKey = ""; return; }
+  const W = document.documentElement.clientWidth, H = Math.max(innerHeight, 480), phone = W < 760;
+  const box = [...document.querySelectorAll("header > :not([hidden])")].map((e) => e.getBoundingClientRect()).filter((r) => r.height), pad = phone ? 14 : 26;
+  const x0 = Math.min(...box.map((r) => r.left)) - pad, x1 = Math.max(...box.map((r) => r.right)) + pad, y0 = Math.min(...box.map((r) => r.top)) + scrollY - pad, y1 = Math.max(...box.map((r) => r.bottom)) + scrollY + pad;
+  const soon = (c) => { const d = c.due && c.status < 5 ? Math.round((Date.parse(c.due) - Date.parse(day())) / DAY) : NaN; return d >= 0 && d <= 14 ? (d ? `締切まで${d}日` : "今日が締切") : ""; };
+  const items = all.map((c) => ({ id: c.id, due: soon(c), name: String(label(c)).replace(/株式会社|合同会社|有限会社/g, "").trim() || label(c) }));
+  const key = JSON.stringify([W, H, x0, x1, y0, y1, items]); if (key === poolKey) return;
+  const fresh = !poolKey; poolKey = key;
+  // Everyone gets a bubble: shrink a little first, then let the page grow downwards.
+  const gridStep = items.length > 25 ? 20 : 12; let put = [], size = 1, h = H;
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, edge = phone ? 10 : 22;
+  const place = (c, i) => {
+    const one = c.name.length < 11, r = Math.max(one ? c.name.length * 6 + 8 : 0, c.due ? 45 : 0, size * Math.min(phone ? 62 : 76, (phone ? 41 : 48) + Math.min(14, c.name.length) * (phone ? 1.6 : 2) + (c.due ? 4 : 0))), seed = [...c.id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7 + i);
+    let best = null;
+    for (let y = r + edge; y <= h - r - edge; y += gridStep) for (let x = r + edge; x <= W - r - edge; x += gridStep) {
+      const dx = Math.max(x0 - x, 0, x - x1), dy = Math.max(y0 - y, 0, y - y1);
+      if (Math.hypot(dx, dy) < r || put.some((p) => Math.hypot(p.x - x, p.y - y) < p.r + r + 16)) continue;
+      const far = Math.hypot((x - cx) * (phone ? 1 : 0.62), y - cy) + ((seed ^ (x * 7 + y * 13)) % 60) + (!phone && (x < cx) === (i % 2 > 0) ? 90 : 0); // near the search box, left and right in turn
+      if (!best || far < best.far) best = { x, y, far };
+    }
+    if (best) put.push({ ...c, ...best, r, seed, fs: one ? Math.max(12, Math.min(phone ? 13 : 14, (2 * r - 15) / c.name.length)) : 0 });
+    return !!best;
+  };
+  while (!items.every(place)) { put = []; if (size > 0.9) size -= 0.07; else h += 160; }
+  $("pool").style.height = `${h}px`;
+  $("pool").innerHTML = put.map((p, i) => `<button class="bub ${p.due ? "soon" : ""} ${fresh ? "pop" : ""}" data-go="${p.id}" style="left:${p.x - p.r}px;top:${p.y - p.r}px;width:${p.r * 2}px;height:${p.r * 2}px;--dx:${(p.seed % 9) - 4}px;--dy:${-6 - (p.seed % 5)}px;--t:${3.4 + (p.seed % 23) / 10}s;--w:${-(p.seed % 50) / 10}s;--i:${i * 70}ms"><b${p.fs ? ` style="font-size:${p.fs.toFixed(1)}px;white-space:nowrap"` : ""}>${esc(p.name)}</b>${p.due ? `<span>${p.due}</span>` : ""}</button>`).join("");
+}
+new ResizeObserver(() => drawPool()).observe(document.querySelector("header")); addEventListener("resize", drawPool);
 let shown = "";
 function draw(fields = true) {
   hideTip();
@@ -693,8 +726,9 @@ function draw(fields = true) {
   document.body.classList.toggle("home", !c && !listing && !vs); document.body.classList.toggle("vs", vs); $("go").textContent = vs ? "足す" : "調べる"; $("q").placeholder = vs ? "比べる会社を足す" : "会社名を入れる"; document.body.classList.toggle("list", listing);
   $("go").disabled = !canSearch;
   const recent = live().slice(0, c ? 6 : 3); if (c && !recent.includes(c)) recent[5] = c;
-  $("chips").innerHTML = `<button class="all" data-list aria-current="${listing}">保存した会社 ${live().length}社</button><button class="all" data-vs aria-current="${vs}">会社を比べる</button>` + (listing || vs ? "" : recent.map((x) => `<button data-go="${x.id}" aria-current="${x.id === c?.id}">${esc(x.biz?.name || x.name)}</button>`).join(""));
+  $("chips").innerHTML = `<button class="all" data-list aria-current="${listing}">保存した会社 ${live().length}社</button><button class="all" data-vs aria-current="${vs}">会社を比べる</button>` + (listing || vs || !c ? "" : recent.map((x) => `<button data-go="${x.id}" aria-current="${x.id === c?.id}">${esc(x.biz?.name || x.name)}</button>`).join(""));
   $("chips").hidden = !live().length;
+  drawPool();
   if (listing) drawCards();
   if (vs && !(document.activeElement?.id === "add")) drawCompare();
   if (!c) return;
