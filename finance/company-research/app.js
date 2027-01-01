@@ -878,12 +878,12 @@ function step(dt, t) {
     const s = b.seed, k = still ? 0 : 1, gx = b.hx + k * (6 * Math.sin(t * (0.55 + (s % 7) * 0.05) + s) + 3 * Math.sin(t * 1.1 + s * 2)), gy = b.hy + k * (8 * Math.sin(t * (0.7 + (s % 5) * 0.06) + s * 3) + 3 * Math.cos(t * 1.3 + s));
     b.fx = (gx - b.x) * 7 - b.vx * 1.6; b.fy = (gy - b.y) * 7 - b.vy * 1.6;
   }
-  const press = (b, nx, ny, over) => { const m = Math.min(0.17, over / b.r / 1.6); b.ta -= m * (nx * nx - ny * ny); b.tb -= m * 2 * nx * ny; }; // flattened along the contact
-  const wall = (b, nx, ny, over) => { const f = over * 420 - (b.vx * nx + b.vy * ny) * 5; b.fx += nx * f; b.fy += ny * f; press(b, nx, ny, over); };
+  const press = (b, nx, ny, over) => { const m = Math.min(0.09, over / b.r / 2.6); b.ta -= m * (nx * nx - ny * ny); b.tb -= m * 2 * nx * ny; }; // flattened along the contact
+  const wall = (b, nx, ny, over) => { const f = over * 620 - (b.vx * nx + b.vy * ny) * 5; b.fx += nx * f; b.fy += ny * f; press(b, nx, ny, over); };
   for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
     const p = balls[i], q = balls[j], dx = q.x - p.x, dy = q.y - p.y, need = p.r * Math.min(1, p.z) + q.r * Math.min(1, q.z) + 5; if (Math.abs(dx) > need || Math.abs(dy) > need) continue;
     const d = Math.hypot(dx, dy) || 1, over = need - d; if (over <= 0) continue;
-    const nx = dx / d, ny = dy / d, f = over * 330 + ((p.vx - q.vx) * nx + (p.vy - q.vy) * ny) * 7, hp = p === held?.b && held.moved, hq = q === held?.b && held.moved;
+    const nx = dx / d, ny = dy / d, f = over * 520 + ((p.vx - q.vx) * nx + (p.vy - q.vy) * ny) * 7, hp = p === held?.b && held.moved, hq = q === held?.b && held.moved;
     if (!hp) { p.fx -= nx * f; p.fy -= ny * f; } if (!hq) { q.fx += nx * f; q.fy += ny * f; }
     press(p, nx, ny, over); press(q, nx, ny, over);
   }
@@ -901,11 +901,11 @@ function step(dt, t) {
     b.x += b.vx * dt; b.y += b.vy * dt;
     const hx = b.x - b.hx, hy = b.y - b.hy, far = Math.hypot(hx, hy); if (far > 15) { b.hx += hx * (1 - 15 / far); b.hy += hy * (1 - 15 / far); } // pushed away for good
     if (still) { b.a = b.b = 0; b.z = 1; continue; }
-    if (v > 1) { const m = Math.min(0.2, v / 5200); b.ta += m * ((b.vx * b.vx - b.vy * b.vy) / v / v); b.tb += m * 2 * b.vx * b.vy / v / v; } // stretched along the way it moves
-    b.va += ((b.ta - b.a) * 260 - b.va * 7.5) * dt; b.vb += ((b.tb - b.b) * 260 - b.vb * 7.5) * dt; b.a += b.va * dt; b.b += b.vb * dt;
-    const big = Math.hypot(b.a, b.b); if (big > 0.24) { b.a *= 0.24 / big; b.b *= 0.24 / big; }
+    if (v > 1) { const m = Math.min(0.09, v / 10000); b.ta += m * ((b.vx * b.vx - b.vy * b.vy) / v / v); b.tb += m * 2 * b.vx * b.vy / v / v; } // stretched along the way it moves
+    b.va += ((b.ta - b.a) * 380 - b.va * 15) * dt; b.vb += ((b.tb - b.b) * 380 - b.vb * 15) * dt; b.a += b.va * dt; b.b += b.vb * dt;
+    const big = Math.hypot(b.a, b.b); if (big > 0.12) { b.a *= 0.12 / big; b.b *= 0.12 / big; }
     if ((b.wait -= dt) > 0) continue;
-    b.vz += (((mine ? 1.1 : b === held?.b ? 0.92 : b === over ? 1.06 : 1) - b.z) * 210 - b.vz * 11) * dt; b.z += b.vz * dt;
+    b.vz += (((mine ? 1.1 : b === held?.b ? 0.92 : b === over ? 1.06 : 1) - b.z) * 260 - b.vz * 17) * dt; b.z += b.vz * dt;
   }
 }
 let over = null, before = 0, lag = 0;
@@ -943,13 +943,13 @@ for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (e) =>
   if (moved) { room.touched = performance.now(); wake(); }
   else setTimeout(drawPool, 60); // after the click, which needs the button to still be there
 });
-$("pool").addEventListener("pointerover", (e) => { const el = e.pointerType === "mouse" && e.target.closest("[data-go]"), b = el ? balls.find((x) => x.id === el.dataset.go) : null; if (b && b !== over && !held) b.va += 1.1; over = b || null; });
+$("pool").addEventListener("pointerover", (e) => { const el = e.pointerType === "mouse" && e.target.closest("[data-go]"), b = el ? balls.find((x) => x.id === el.dataset.go) : null; if (b && b !== over && !held) b.va += 0.7; over = b || null; });
 $("pool").addEventListener("pointerleave", () => { over = null; });
 $("pool").addEventListener("contextmenu", (e) => { if (e.target.closest(".bub")) e.preventDefault(); });
 function burst(id) {
   const b = balls.find((x) => x.id === id), c = L[id]; if (!b || !c) return;
   b.el.classList.add("burst"); b.x2.remove();
-  for (const o of balls) { const dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy); if (o !== b && d < 330) { const f = (330 - d) * 0.45; o.vx += (dx / d) * f; o.vy += (dy / d) * f; o.va += 1.5; } } // the pop makes the neighbours sway
+  for (const o of balls) { const dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy); if (o !== b && d < 330) { const f = (330 - d) * 0.45; o.vx += (dx / d) * f; o.vy += (dy / d) * f; o.va += 0.8; } } // the pop makes the neighbours sway
   wake(); setTimeout(() => { if (L[id] === c) remove(c); if (balls.length < 1) editPool(false); }, calm.matches ? 0 : 260);
 }
 addEventListener("click", (e) => {
