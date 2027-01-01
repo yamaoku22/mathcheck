@@ -14,3 +14,5 @@ Claudeのアーティファクトとして開いて使います(`db`, `user`, `d
 開いた直後は検索欄だけを出し、会社を調べるか、前に調べた会社を選ぶと結果が出ます。
 
 会社名の候補は `companies.js` です。EDINETのコード一覧(Edinetcode.zip)を取り直して `python3 build_companies.py EdinetcodeDlInfo.csv` で更新します。
+
+「保存した会社」の画面で、しぼり込み、並べ替え、状況の変更、削除、会社どうしの比較ができます。

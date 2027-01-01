@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>就活の企業分析</title>
-<meta name="claude:search" content="A Japanese-language company research page for job hunting, in graphite and silver with one cobalt accent. It opens as a single search box that suggests company names as you type; each company becomes a board of rounded cards with a 30% guideline chart. Type a company name and it searches the web and lays out the business, results, three financial-safety figures against a 30% guideline, strengths, risks, rivals, industry position, ownership and history, pay and working conditions, life after joining, selection process, hiring and news with source links, then drafts motivation material from your own experience. Also keeps an application tracker with deadlines and a side-by-side comparison.">
+<meta name="claude:search" content="A Japanese-language company research page for job hunting, in graphite and silver with one cobalt accent. It opens as a single search box that suggests company names as you type; each company becomes a board of rounded cards with a 30% guideline chart. Type a company name and it searches the web and lays out the business, results, three financial-safety figures against a 30% guideline, strengths, risks, rivals, industry position, ownership and history, pay and working conditions, life after joining, selection process, hiring and news with source links, then drafts motivation material from your own experience. Also keeps an application tracker with deadlines, and a saved-companies screen with filters, sorting and a side-by-side comparison.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f3f4f6,#0c0d10);--card:light-dark(#fff,#16181d);--ink:light-dark(#15171c,#eef0f4);--mute:light-dark(#626773,#9aa0ad);--line:light-dark(#e5e7eb,#282b33);--soft:light-dark(#eef0f3,#22252c);--gray:light-dark(#c9cdd6,#3d424e);--edge:light-dark(#8b909c,#6a707e);--hot:light-dark(#2447f5,#8298ff);--bar:var(--hot);--side:max(4vw,16px);--r:22px;--big:Manrope,"Noto Sans JP","Hiragino Sans",sans-serif}
@@ -26,13 +26,13 @@ a{color:inherit;text-underline-offset:3px}a.s{font-size:13px;color:var(--mute);d
 .warn{border-radius:20px;padding:14px 20px;background:var(--soft)}.warn button{background:var(--card)}
 .card{background:var(--card);border-radius:var(--r);padding:clamp(20px,2.4vw,32px)}
 
-header,main>*{max-width:1280px;margin-inline:auto;padding-inline:var(--side)}
+header,#view>*,#saved{max-width:1280px;margin-inline:auto;padding-inline:var(--side)}
 header{display:grid;gap:14px;padding-block:18px}
 #f{display:grid;grid-template-columns:minmax(0,1fr) auto;background:var(--card);border:1px solid var(--edge);border-radius:99px;padding:5px;flex:1}#f:focus-within{outline:3px solid var(--edge);outline-offset:2px}
 #f button{background:var(--hot)!important;color:light-dark(#fff,#0c0d10)}#f{position:relative}#sug{position:absolute;top:calc(100% + 8px);left:0;right:0;z-index:8;gap:0;padding:8px;background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:0 18px 50px #10163026}#sug li{display:flex;justify-content:space-between;align-items:center;gap:14px;min-height:44px;padding:6px 14px;border-radius:14px;cursor:pointer;line-height:1.4;font-weight:500}#sug li span{flex:none;max-width:45%;font-weight:400}#sug li[aria-selected=true],#sug li:hover{background:var(--soft)}
 #f input{border:0;background:none;outline:0;min-height:46px;padding-left:20px}#f button{min-height:46px;padding-inline:26px}
 .line{display:flex;gap:10px;align-items:center}#home{padding-inline:16px;flex:none}@media(max-width:600px){#home{width:46px;padding:0}#home span{display:none}#f button{padding-inline:20px}}body:not(.home) h1{display:none}
-.home #view,.home #home{display:none}
+.home #view,.home #home,.list #view,body:not(.list) #saved{display:none}
 .home{display:grid;place-items:center;background:radial-gradient(ellipse 90% 45% at 50% 112%,light-dark(#2447f5,#3454ff),light-dark(#9fb4ff99,#1b2a8055) 45%,transparent 75%) var(--bg)}
 .home header{width:100%;max-width:660px;gap:24px;padding-bottom:16vh}.home h1{font-size:clamp(24px,3.4vw,34px);text-align:center;letter-spacing:-.02em}
 .home #f{box-shadow:0 16px 50px #15206026}
@@ -67,6 +67,12 @@ header{display:grid;gap:14px;padding-block:18px}
 .goal{position:absolute;left:0;right:0;border-top:2px dashed var(--ink)}.tank span{position:absolute;right:10px;bottom:calc(30% + 7px);font-size:13px;line-height:1.5;font-weight:500;background:var(--ink);color:var(--bg);padding:0 9px;border-radius:20px}
 .trio{gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}.trio li{background:var(--soft);border-radius:16px;padding:16px 18px}
 
+#saved{display:grid;gap:20px;padding-block:12px 48px}#saved h2{font-size:clamp(21px,2.2vw,27px)}#vs{display:grid;gap:12px}
+#cards{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}
+.co{display:grid;gap:16px;align-content:space-between;padding:20px 22px}.co .open{background:none;padding:0;border-radius:8px;text-align:left;min-height:44px;font:700 18px/1.4 var(--big);color:inherit}.co .open:hover{background:none!important;color:var(--hot)}
+.co dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}.co dt{font-size:13px;color:var(--mute);line-height:1.4}.co dd{margin:0;font:700 17px/1.5 var(--big)}.co dd.ok{color:var(--hot)}
+.co .act{flex-wrap:nowrap}.co .act button{flex:none}@media(max-width:600px){#saved .opts{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#saved .opts label:first-child{grid-column:1/-1}}.co select{min-height:44px;padding:6px 12px;border-radius:12px;font-size:16px}.co .due{font-weight:500}.co .due.soon{color:var(--hot)}
+.chips .all{background:none!important;border:1px solid var(--edge)}.chips .all[aria-current=true]{background:var(--ink)!important}
 .own{padding-block:48px 16px!important;display:grid;gap:16px}.own>.card{display:grid;gap:22px}
 .two{display:grid;gap:32px;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))}.two>div{display:grid;gap:16px;align-content:start}.two>#m-out:empty{display:none}
 .opts{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
@@ -105,10 +111,6 @@ details summary{padding:10px 0;cursor:pointer;font-weight:500}
   <label>メモ（説明会で聞いたこと、感じたこと）<textarea id="memo" maxlength="8000"></textarea></label>
   <div class="act"><button id="del">この会社を消す</button></div>
 </div>
-<div class="card" id="vs">
-  <h2>会社を比べる</h2>
-  <div class="scroll"><table id="cmp"></table></div>
-</div>
   <details><summary>使うときの注意</summary><ul class="mute">
     <li>Claudeがネットで調べてまとめたもので、間違いや古い情報が混ざることがあります。ESや面接で使う数字は、必ず出典を開いて確かめてください。</li>
     <li>「体験談」と付いた選考情報は、就活サイトに投稿された過去のものです。年度や職種で変わります。</li>
@@ -119,6 +121,17 @@ details summary{padding:10px 0;cursor:pointer;font-weight:500}
     <li>志望動機の下書きはそのまま出さず、自分の言葉に直してください。</li>
     <li>調べるときに検索へ渡すのは会社名だけです。経験やメモは検索には使いません。</li></ul></details>
 </div>
+</main>
+<main id="saved">
+  <div class="act" style="justify-content:space-between"><h2>保存した会社 <span id="count" class="mute"></span></h2></div>
+  <div class="opts"><label>名前や業界でしぼる<input id="s-q" maxlength="60" autocomplete="off"></label>
+    <label>状況<select id="s-st"></select></label>
+    <label>並べ方<select id="s-by"><option value="new">新しく追加した順</option><option value="due">締切が近い順</option><option value="0">営業利益率が高い順</option><option value="1">自己資本比率が高い順</option><option value="2">利益剰余金の割合が高い順</option><option value="name">名前順</option></select></label></div>
+  <div id="cards"></div>
+  <div class="card" id="vs">
+    <h2>会社を比べる</h2>
+    <div class="scroll"><table id="cmp"></table></div>
+  </div>
 </main>
 <div id="toast" role="status" hidden><span></span><button>元に戻す</button></div>
 <script src="companies.js" async></script>

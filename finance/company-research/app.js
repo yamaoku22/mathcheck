@@ -86,6 +86,7 @@ const slim = (o) => { const { sources, found, ...rest } = o || {}; return rest; 
 const KEY = "kigyo-v1";
 let L = {}, ME = { me: "", want: "", at: 0 }, cur = "", prev = null;
 const live = () => Object.values(L).filter((c) => !c.gone).sort((a, b) => (b.made || 0) - (a.made || 0));
+// cur is a company id, "list" for the saved companies, or "" for the opening screen.
 const now = () => (L[cur] && !L[cur].gone ? L[cur] : null); // null: the opening screen, search only
 
 let col = null, ready = false;
@@ -363,16 +364,34 @@ function drawCompare() {
     ...Object.entries(WORK).map(([k, t]) => [t, (c) => esc(c.job?.work?.[k]?.v || "–")])];
   $("cmp").innerHTML = `<thead><tr><th class="name"></th>${cs.map((c) => `<th><button data-go="${c.id}">${esc(c.biz?.name || c.name)}</button></th>`).join("")}</tr></thead><tbody>${rows.map(([t, f]) => `<tr><th class="name">${t}</th>${cs.map((c) => `<td>${f(c)}</td>`).join("")}</tr>`).join("")}</tbody>`;
 }
+function drawCards() {
+  if ($("cards").contains(document.activeElement) && document.activeElement.tagName === "SELECT") return; // do not close an open menu
+  const k = fold($("s-q").value), st = $("s-st").value, by = $("s-by").value, all = live();
+  const val = (c) => checks(c)[+by].v ?? -Infinity, label = (c) => c.biz?.name || c.name, today = day();
+  const cs = all.filter((c) => (st === "" || String(c.status) === st) && (!k || fold(`${label(c)}${c.name}${c.biz?.industry || ""}`).includes(k)))
+    .sort(by === "new" ? () => 0 : by === "name" ? (a, b) => fold(label(a)).localeCompare(fold(label(b)), "ja") : by === "due" ? (a, b) => { const o = (c) => (!c.due ? "2" : c.due < today ? "1" : "0") + c.due; return o(a) < o(b) ? -1 : o(a) > o(b) ? 1 : 0; } : (a, b) => (val(b) > val(a) ? 1 : val(b) < val(a) ? -1 : 0));
+  $("count").textContent = cs.length === all.length ? `${all.length}社` : `${all.length}社のうち${cs.length}社`;
+  $("cards").innerHTML = cs.map((c) => {
+    const ps = Object.keys(PARTS), on = ps.some((p) => runs[`${c.id}:${p}`]), left = ps.filter((p) => !c[p]).length;
+    const days = c.due ? (new Date(c.due) - new Date(today)) / 864e5 : 99;
+    return `<article class="card co"><div><button class="open" data-go="${c.id}">${esc(label(c))}</button><p class="mute">${[esc(c.biz?.industry || ""), on ? "調査中" : left === ps.length ? "まだ調べていません" : left ? `${left}項目が未調査` : c.when && `${esc(c.when)}に調査`].filter(Boolean).join("、")}</p></div>
+      <dl>${checks(c).map((x) => `<div><dt>${x.t.replace("の割合", "")}</dt><dd class="${x.good ? "ok" : ""}">${x.text}</dd></div>`).join("")}</dl>
+      <p class="due ${days >= 0 && days <= 7 ? "soon" : ""}">${c.due ? `締切 ${dueText(c)}` : `<span class="mute">締切は未登録</span>`}</p>
+      <div class="act"><select data-st="${c.id}" aria-label="${esc(label(c))}の状況">${STATUS.map((t, n) => `<option value="${n}" ${n === c.status ? "selected" : ""}>${t}</option>`).join("")}</select><button data-del="${c.id}" aria-label="${esc(label(c))}を消す">消す</button></div></article>`;
+  }).join("") || `<p class="mute">${all.length ? "当てはまる会社がありません。" : "まだ保存した会社はありません。会社を調べると、自動でここに保存されます。"}</p>`;
+}
 let shown = "";
 function draw(fields = true) {
-  const c = now(), look = c ? c.id + !!c.biz : "home";
+  const c = now(), listing = cur === "list", look = c ? c.id + !!c.biz : cur || "home";
   if (look !== shown) { shown = look; document.body.classList.add("enter"); setTimeout(() => document.body.classList.remove("enter"), 1000); }
-  document.body.classList.toggle("home", !c);
+  document.body.classList.toggle("home", !c && !listing); document.body.classList.toggle("list", listing);
   $("go").disabled = !canSearch;
-  $("chips").innerHTML = live().map((x) => `<button data-go="${x.id}" aria-current="${x.id === c?.id}">${esc(x.biz?.name || x.name)}</button>`).join("");
-  $("chips").hidden = !live().length;
+  const recent = live().slice(0, c ? 6 : 3); if (c && !recent.includes(c)) recent[5] = c;
+  $("chips").innerHTML = `<button class="all" data-list aria-current="${listing}">保存した会社 ${live().length}社</button>` + (listing ? "" : recent.map((x) => `<button data-go="${x.id}" aria-current="${x.id === c?.id}">${esc(x.biz?.name || x.name)}</button>`).join(""));
+  $("chips").hidden = listing || !live().length;
+  if (listing) { drawCards(); drawCompare(); }
   if (!c) return;
-  drawTop(c); drawReport(c); drawMatch(c); drawCompare();
+  drawTop(c); drawReport(c); drawMatch(c);
   $("t-head").textContent = `選考の記録：${c.biz?.name || c.name}`;
   if (fields) {
     for (const id of ["status", "due", "what", "memo", "role"]) if (document.activeElement !== $(id)) $(id).value = c[id] ?? "";
@@ -382,7 +401,7 @@ function draw(fields = true) {
 $("status").innerHTML = STATUS.map((s, i) => `<option value="${i}">${s}</option>`).join("");
 for (const id of ["status", "due", "what", "memo", "role"]) $(id).addEventListener("input", (e) => {
   const c = now(); if (!c) return;
-  c[id] = id === "status" ? Number(e.target.value) : e.target.value; save(c, c.id); drawCompare();
+  c[id] = id === "status" ? Number(e.target.value) : e.target.value; save(c, c.id);
 });
 for (const id of ["me", "want"]) $(id).addEventListener("input", (e) => { ME[id] = e.target.value; save(ME, "me"); });
 $("match").onclick = () => {
@@ -391,16 +410,26 @@ $("match").onclick = () => {
   if (ME.me.trim().length < 20) { $("me").focus(); return toast("自分の経験をもう少し書いてください"); }
   run(c.id, "match", askMatch(c), {});
 };
-$("del").onclick = () => {
-  const c = now(), old = clone(c);
+$("s-st").innerHTML = `<option value="">すべて</option>` + $("status").innerHTML;
+for (const id of ["s-q", "s-st", "s-by"]) $(id).addEventListener("input", drawCards);
+$("cards").addEventListener("change", (e) => {
+  const c = L[e.target.dataset.st]; if (!c) return;
+  c.status = +e.target.value; save(c, c.id); e.target.blur(); draw(false);
+});
+$("cards").addEventListener("focusout", () => setTimeout(() => cur === "list" && drawCards()));
+$("del").onclick = () => remove(now());
+function remove(c) {
+  const old = clone(c), back = cur === "list" ? "list" : c.id;
   for (const p of [...Object.keys(PARTS), "match"]) runs[`${c.id}:${p}`]?.ctl.abort();
-  L[c.id] = { id: c.id, gone: true, at: c.at }; save(L[c.id], c.id, 0); cur = ""; document.activeElement?.blur(); draw();
-  toast("会社を消しました", () => { old.at = L[old.id].at; L[old.id] = old; save(old, old.id, 0); cur = old.id; draw(); });
-};
+  L[c.id] = { id: c.id, gone: true, at: c.at }; save(L[c.id], c.id, 0); if (cur !== "list") cur = ""; document.activeElement?.blur(); draw();
+  toast("会社を消しました", () => { old.at = L[old.id].at; L[old.id] = old; save(old, old.id, 0); cur = back; draw(); });
+}
 document.addEventListener("click", async (e) => {
   const t = e.target.closest("button"); if (!t) return;
   const c = now();
   if (t.id === "home") { cur = ""; draw(); scrollTo(0, 0); $("q").focus(); }
+  else if ("list" in t.dataset) { document.activeElement?.blur(); cur = "list"; draw(); scrollTo(0, 0); }
+  else if (t.dataset.del) remove(L[t.dataset.del]);
   else if (t.dataset.go) { document.activeElement?.blur(); cur = t.dataset.go; draw(); scrollTo(0, 0); }
   else if (t.dataset.stop) t.dataset.stop.split(",").forEach((k) => runs[k]?.ctl.abort());
   else if (t.dataset.retry) search(c, t.dataset.retry.split(","));
