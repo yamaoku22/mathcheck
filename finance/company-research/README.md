@@ -12,3 +12,5 @@ Claudeのアーティファクトとして開いて使います(`db`, `user`, `d
 調べるテーマは5つ(`PARTS`)で、3つまで同時に検索します。細かい項目は `TOPICS` に足すと、検索の依頼と画面の両方に出ます。
 
 開いた直後は検索欄だけを出し、会社を調べるか、前に調べた会社を選ぶと結果が出ます。
+
+会社名の候補は `companies.js` です。EDINETのコード一覧(Edinetcode.zip)を取り直して `python3 build_companies.py EdinetcodeDlInfo.csv` で更新します。

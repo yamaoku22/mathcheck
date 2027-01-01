@@ -167,7 +167,11 @@ async function run(id, part, prompt, options) {
   } catch (e) { if (e?.code !== "cancelled") errors[k] = WHY[e?.code] || "途中で止まりました。もう一度試してください。"; }
   freeSlot(); delete runs[k]; draw(false);
 }
-const search = (c, parts) => parts.forEach((p) => run(c.id, p, ASK[p](c.name), { webSearch: true }));
+const buffettHint = (p, c) => {
+  const code = codeOf(c);
+  return !code ? "" : `\nこの会社の証券コードは${code}。${p === "biz" || p === "deep" ? `バフェット・コードの企業ページ(${buffett(code)})も検索し、数字の突き合わせに使う。有価証券報告書と食い違えば報告書を優先し、${p === "biz" ? "finance_note" : "その項目のv"}に違いを短く書く。` : ""}`;
+};
+const search = (c, parts) => parts.forEach((p) => run(c.id, p, ASK[p](c.name) + buffettHint(p, c), { webSearch: true }));
 setInterval(() => document.querySelectorAll("[data-since]").forEach((e) => (e.textContent = `${Math.round((Date.now() - e.dataset.since) / 1000)}秒`)), 1000);
 async function connectSample() {
   let limits = null;
@@ -183,9 +187,9 @@ async function connectDesktop() {
   try { desk = await claude.use("desktop"); } catch {}
   if (desk?.app) {
     const cv = Object.assign(document.createElement("canvas"), { width: 256, height: 256 }), g = cv.getContext("2d");
-    g.fillStyle = "#a9f0c9"; g.beginPath(); g.roundRect(12, 12, 232, 232, 52); g.fill();
-    g.fillStyle = "#0a0a0a"; for (const [x, h] of [[62, 56], [108, 92], [154, 128]]) g.fillRect(x, 196 - h, 34, h);
-    g.fillStyle = "#fff"; g.fillRect(40, 148, 176, 8);
+    g.fillStyle = "#2447f5"; g.beginPath(); g.roundRect(12, 12, 232, 232, 52); g.fill();
+    g.fillStyle = "#fff"; for (const [x, h] of [[62, 56], [108, 92], [154, 128]]) g.fillRect(x, 196 - h, 34, h);
+    g.fillStyle = "#14161c"; g.fillRect(40, 148, 176, 8);
     desk.app.dock.setIcon(cv.toDataURL("image/png")).catch(() => {});
     return;
   }
@@ -195,10 +199,56 @@ async function connectDesktop() {
     if (r === "installed") { show(r); toast("アプリを入れています"); } else if (r !== "cancelled") toast("入れられませんでした。Claudeのデスクトップアプリで開いて試してください");
   }, () => toast("入れられませんでした。もう一度試してください"));
 }
+
+// ---------- company name suggestions, from companies.js ----------
+// Same folding as key() in build_companies.py: width, case, kana, legal form and punctuation do not matter.
+const fold = (t) => t.normalize("NFKC").toLowerCase().replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96)).replace(/(株式|有限|合同|相互)会社|かぶしき[がか]いしゃ|[\s・&.,'’\-‐–()]/g, "");
+let book = null, picks = [], at = -1;
+const names = () => (book ??= (self.COMPANIES || "").split("\n").filter(Boolean).map((l) => { const [name, yomi, words, field, code, tier] = l.split("\t"); return { name, k: fold(name), yomi, words: words.split(" "), field, code, tier: +tier }; }));
+// Securities code of a listed company, for its Buffett Code page; "" when unlisted or unknown.
+function codeOf(c) {
+  if (!self.COMPANIES) return "";
+  const ks = [c.name, c.biz?.name].filter(Boolean).map((n) => fold(String(n)));
+  return names().find((x) => x.code && ks.includes(x.k))?.code || "";
+}
+const buffett = (code) => `https://www.buffett-code.com/${code ? `company/${code}/` : ""}`;
+document.querySelector('script[src="companies.js"]')?.addEventListener("load", () => draw(false));
+function suggest(text) {
+  let k = fold(text); if (/[ぁ-ん]/.test(k)) k = k.replace(/[a-z]+$/, ""); // half-typed romaji such as "そn"
+  if (!k || !self.COMPANIES) return [];
+  const hits = [];
+  for (const c of names()) {
+    const p = c.code && c.code.toLowerCase() === k ? 0 : c.k === k || c.yomi === k || c.words.includes(k) ? 0 : c.k.startsWith(k) || c.yomi.startsWith(k) || c.words.some((w) => w.startsWith(k)) ? 1 : k.length > 1 && (c.k.includes(k) || c.yomi.includes(k)) ? 2 : 9;
+    if (p < 9) hits.push([p * 2 + c.tier * 1.5 + c.k.length / 100, c]);
+  }
+  return hits.sort((a, b) => a[0] - b[0]).slice(0, 7).map((h) => h[1]);
+}
+function drawSug() {
+  $("sug").hidden = !picks.length;
+  $("sug").innerHTML = picks.map((c, i) => `<li role="option" id="sug${i}" data-pick="${i}" aria-selected="${i === at}">${esc(c.name)}<span class="mute">${esc([c.field, c.code].filter(Boolean).join(" "))}</span></li>`).join("");
+  $("q").setAttribute("aria-expanded", !!picks.length);
+  if (at < 0) $("q").removeAttribute("aria-activedescendant"); else $("q").setAttribute("aria-activedescendant", `sug${at}`);
+}
+const closeSug = () => { picks = []; at = -1; drawSug(); };
+const pick = (i) => { $("q").value = picks[i].name; closeSug(); if (canSearch) $("f").requestSubmit(); };
+$("q").addEventListener("input", () => { picks = suggest($("q").value); at = -1; drawSug(); });
+$("q").addEventListener("focus", () => { if ($("q").value) { picks = suggest($("q").value); drawSug(); } });
+$("q").addEventListener("blur", closeSug);
+$("q").addEventListener("keydown", (e) => {
+  if (e.isComposing || e.keyCode === 229 || !picks.length) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const n = picks.length + 1; at = ((at + 1 + (e.key === "ArrowDown" ? 1 : n - 1)) % n) - 1; drawSug(); }
+  else if (e.key === "Enter" && at >= 0) { e.preventDefault(); pick(at); }
+  else if (e.key === "Escape") closeSug();
+});
+$("sug").addEventListener("pointerdown", (e) => e.preventDefault()); // keep the focus, or blur closes the list first
+$("sug").addEventListener("mousedown", (e) => e.preventDefault());
+$("sug").addEventListener("click", (e) => { const li = e.target.closest("[data-pick]"); if (li) pick(+li.dataset.pick); });
+
 $("f").onsubmit = (e) => {
   e.preventDefault();
   const name = $("q").value.normalize("NFKC").trim();
   if (!name || !canSearch) return;
+  closeSug();
   let c = live().find((x) => x.name === name || x.biz?.name === name);
   if (!c) { c = { id: uid(), name, status: 0, due: "", what: "", memo: "", role: "", made: Date.now() }; L[c.id] = c; save(c, c.id, 0); }
   $("q").value = ""; $("q").blur(); cur = c.id; draw(); scrollTo(0, 0);
@@ -251,7 +301,7 @@ function drawTop(c) {
   const name = esc(b?.name || c.name).replace(/株式会社|合同会社|有限会社/, "<small>$&</small>");
   $("top").innerHTML = `<div class="who"><div><h2>${name}</h2><p class="say">${esc(b?.summary || "")}</p></div>
     ${facts.length ? `<div class="facts">${facts.map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join("")}</div>` : ""}
-    <div class="act"><span class="mute">${[b?.industry, c.when && `${c.when}に調査`].filter(Boolean).map(esc).join("、")}</span>${canSearch && !busy && any ? `<button data-again>調べ直す</button>` : ""}</div></div>
+    <div class="act"><span class="mute">${[b?.industry, c.when && `${c.when}に調査`].filter(Boolean).map(esc).join("、")}</span>${codeOf(c) ? `<a class="pill" href="${buffett(codeOf(c))}" target="_blank" rel="noopener">バフェット・コードで見る</a>` : ""}${canSearch && !busy && any ? `<button data-again>調べ直す</button>` : ""}</div></div>
     <div class="sales card">${b?.note ? `<p class="warn">${esc(b.note)}</p>` : ""}${st}${fin.length ? `<h3>売上と利益の推移</h3><div class="cols">${fin.map((x) => `<div><div class="t"><b>${oku(x.revenue)}</b><span>利益 ${oku(x.profit)}</span><i style="height:${Math.max(0, (x.revenue / top) * 78)}%"></i></div><span>${esc(x.year)}年</span></div>`).join("")}</div><p class="mute">${esc(b.finance_note)}${src(b, b.finance_src)}</p>` : st ? "" : `<p class="mute">業績の数字は見つかりませんでした。</p>`}</div>`;
 }
 function topics(c, part) {
@@ -272,7 +322,7 @@ function drawReport(c) {
     const bank = b.balance?.bank === true;
     jump.push(["s-safe", "安全度"]);
     out.push(`<section id="s-safe" ><div class="deep"><h2>つぶれにくい会社か</h2><div class="tanks">${checks(c).map((x) => `<div><div><h3>${x.t}</h3><p class="mute">${x.what}</p></div><div><strong>${x.v === null ? "–" : `${x.v.toFixed(1)}<small>%</small>`}</strong></div><div><div class="tank"><i style="height:${Math.min(100, Math.max(0, x.v || 0))}%"></i>${bank ? "" : `<div class="goal" style="bottom:30%"></div><span>30%</span>`}</div><p class="say2 ${x.good ? "good" : ""}">${x.say}</p></div></div>`).join("")}</div>
-      <p class="mute">${bank ? "銀行や保険などはお金を預かる商売なので、30%の目安では判断できません。同業どうしで比べてください。" : "点線が目安の30%。営業利益率は10%を超えれば良い水準です。商社や小売のように、もともと利益率が低い業界もあるので、同業どうしで比べてください。"}${src(b, b.balance?.src)} <a class="s" href="https://www.buffett-code.com/" target="_blank" rel="noopener">バフェット・コードで確かめる</a></p>
+      <p class="mute">${bank ? "銀行や保険などはお金を預かる商売なので、30%の目安では判断できません。同業どうしで比べてください。" : "点線が目安の30%。営業利益率は10%を超えれば良い水準です。商社や小売のように、もともと利益率が低い業界もあるので、同業どうしで比べてください。"}${src(b, b.balance?.src)} <a class="s" href="${buffett(codeOf(c))}" target="_blank" rel="noopener">バフェット・コードで確かめる</a></p>
       ${inside.length ? `<ul class="trio">${inside.map(([t, o]) => `<li><b>${t}</b>${esc(o.t)}${src(b, o.src)}</li>`).join("")}</ul>` : old ? `<p class="mute">売上の偏りや赤字の理由は「調べ直す」で出ます。</p>` : ""}</div></section>`);
     part("s-biz", "事業", [`${block("何で稼いでいるか", seg.length && `<ul>${seg.map((s) => `<li class="row"><div><b>${esc(s.name)}</b><em>${number(s.share) === null ? "" : `${s.share}%`}</em></div>${number(s.share) === null ? "" : `<div class="meter"><i style="width:${Math.min(100, Math.max(0, s.share))}%"></i></div>`}<span class="mute">${esc(s.what)}</span></li>`).join("")}</ul>`)}
       ${block("強み", list(b.strengths).length && points(b, list(b.strengths)))}${block("弱みと課題", list(b.risks).length && points(b, list(b.risks)))}
