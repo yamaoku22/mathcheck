@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>就活の企業分析</title>
-<meta name="claude:search" content="A Japanese-language company research page for job hunting, phone-friendly with a sky-blue top band. Type a company name and it searches the web and lays out the business, results, strengths, risks, rivals, pay and working conditions, hiring and news with source links, then drafts motivation material from your own experience. Also keeps an application tracker with deadlines and a side-by-side comparison.">
+<meta name="claude:search" content="A Japanese-language company research page for job hunting, phone-friendly with a sky-blue top band. Type a company name and it searches the web and lays out the business, results, three financial-safety figures against a 30% guideline, strengths, risks, rivals, industry position, ownership and history, pay and working conditions, life after joining, selection process, hiring and news with source links, then drafts motivation material from your own experience. Also keeps an application tracker with deadlines and a side-by-side comparison.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Outfit:wght@600&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0b1726);--ink:light-dark(#10223a,#eef5fb);--mute:light-dark(#55657a,#a3b4c7);--line:light-dark(#d5dde6,#2a3b50);--soft:light-dark(#eef3f7,#15263a);--sky:light-dark(#4fb3e8,#124a6b);--hot:#ff7a1a;--bar:light-dark(#1c7db5,#4fb3e8);--gray:light-dark(#8795a5,#5d6f85)}
@@ -21,13 +21,13 @@ textarea{min-height:110px;resize:vertical;line-height:1.6}
 label{display:grid;gap:3px;font-size:14px;color:var(--mute);align-content:start}label>*{font-size:16px;color:var(--ink)}
 form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}form input{border-color:transparent}
 .act{display:flex;flex-wrap:wrap;gap:8px}.mute{color:var(--mute);font-size:14px}.sky .mute{color:var(--ink)}
-.scroll{overflow-x:auto}.chips{display:flex;gap:8px;padding:3px}.chips button{flex:none;border-color:transparent;max-width:240px}.chips [aria-current=true]{background:var(--ink);color:var(--bg)}
+.scroll{overflow-x:auto}.chips{display:flex;gap:8px;padding:3px}.chips button{flex:none;border-color:transparent;max-width:240px}.chips .jump{border-color:var(--line)}section{scroll-margin-top:16px}.chips [aria-current=true]{background:var(--ink);color:var(--bg)}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:2px;border-radius:10px;overflow:hidden}
 .facts>div{background:var(--bg);padding:12px 14px}.facts b{display:block;font:600 19px/1.35 Outfit,"Hiragino Sans","Noto Sans JP",sans-serif}.facts span{font-size:14px;color:var(--mute)}
 .two{display:grid;gap:28px;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))}.two>div{display:grid;gap:12px;align-content:start}
 ul{margin:0;padding:0;list-style:none;display:grid;gap:12px}li b{display:block}
 .row{display:grid;gap:3px}.row>div:first-child{display:flex;justify-content:space-between;gap:12px}
-.meter{height:12px;background:var(--soft)}.meter i{display:block;height:100%;background:var(--bar)}
+.meter{height:12px;background:var(--soft)}.goal{position:relative}.goal::after{content:"";position:absolute;left:30%;top:-3px;bottom:-3px;width:2px;background:var(--hot)}.meter i{display:block;height:100%;background:var(--bar)}
 a{color:inherit;text-underline-offset:3px}a.s{font-size:13px;color:var(--mute);display:inline-block;padding:4px 0}
 .warn{border:2px solid var(--hot);border-radius:10px;padding:12px 14px;background:var(--bg);color:var(--ink)}
 .opts{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
@@ -67,7 +67,9 @@ details summary{padding:10px 0;cursor:pointer;font-weight:600}ol{margin:0;paddin
   <div class="scroll"><table id="cmp"></table></div>
   <details><summary>使うときの注意</summary><ul class="mute">
     <li>Claudeがネットで調べてまとめたもので、間違いや古い情報が混ざることがあります。ESや面接で使う数字は、必ず出典を開いて確かめてください。</li>
+    <li>「体験談」と付いた選考情報は、就活サイトに投稿された過去のものです。年度や職種で変わります。</li>
     <li>締切と選考の日程は変わりやすいので、会社の採用ページを正としてください。</li>
+    <li>3つの数字の目安は、楽待の財務分析セミナー（2026年12月10日）で教わったものです。会社の良し悪しを決めるものではなく、気になる点を見つけるために使ってください。</li>
     <li>平均年収は有価証券報告書の数字が多く、持株会社では一部の社員だけの平均になり、高めに出ます。</li>
     <li>志望動機の下書きはそのまま出さず、自分の言葉に直してください。</li>
     <li>調べるときに検索へ渡すのは会社名だけです。経験やメモは検索には使いません。</li></ul></details>
