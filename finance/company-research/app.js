@@ -864,26 +864,27 @@ function drawPool() {
 }
 function editPool(on) { editing = on; $("pool").classList.toggle("edit", on); balls.forEach(paint); }
 const paint = (b) => {
-  const z = Math.max(0, b.z), at = `translate(${b.x.toFixed(2)}px,${b.y.toFixed(2)}px)`;
-  b.el.style.transform = `${at} matrix(${(z * (1 + b.a)).toFixed(4)},${(z * b.b).toFixed(4)},${(z * b.b).toFixed(4)},${(z * (1 - b.a)).toFixed(4)},0,0)`;
+  const z = Math.max(0, b.z), at = `translate3d(${b.x.toFixed(3)}px,${b.y.toFixed(3)}px,0)`;
+  b.el.style.transform = `${at} matrix(${(z * (1 + b.a)).toFixed(4)},${(z * b.b + 0.0004).toFixed(4)},${(z * b.b).toFixed(4)},${(z * (1 - b.a)).toFixed(4)},0,0)`;
   if (editing) b.x2.style.transform = `${at} translate(${(b.r * 0.7).toFixed(1)}px,${(-b.r * 0.7).toFixed(1)}px)`;
 };
 // Soft bodies, in seconds and pixels. Everything is a damped spring: the pull to the floating spot, the pull to the
 // pointer, the push between touching bubbles, and the stretch, which overshoots a little and so wobbles.
+const ease = (n) => (n * n) / (n + 9);
 function step(dt, t) {
   const { W, h, x0, x1, y0, y1 } = room, still = calm.matches;
   for (const b of balls) {
     b.fx = b.fy = b.ta = b.tb = 0;
-    if (b === held?.b && held.moved) { b.fx = (held.x - b.x) * 520 - b.vx * 34; b.fy = (held.y - b.y) * 520 - b.vy * 34; b.hx = b.x; b.hy = b.y; continue; }
-    const s = b.seed, k = still ? 0 : 1, gx = b.hx + k * (6 * Math.sin(t * (0.55 + (s % 7) * 0.05) + s) + 3 * Math.sin(t * 1.1 + s * 2)), gy = b.hy + k * (8 * Math.sin(t * (0.7 + (s % 5) * 0.06) + s * 3) + 3 * Math.cos(t * 1.3 + s));
+    if (b === held?.b && held.moved) { b.fx = (held.x - b.x) * 900 - b.vx * 56; b.fy = (held.y - b.y) * 900 - b.vy * 56; b.hx = b.x; b.hy = b.y; continue; }
+    const s = b.seed, k = still ? 0 : 1, gx = b.hx + k * 8 * Math.sin(t * (0.5 + (s % 7) * 0.045) + s), gy = b.hy + k * 11 * Math.sin(t * (0.62 + (s % 5) * 0.05) + s * 3);
     b.fx = (gx - b.x) * 7 - b.vx * 1.6; b.fy = (gy - b.y) * 7 - b.vy * 1.6;
   }
   const press = (b, nx, ny, over) => { const m = Math.min(0.09, over / b.r / 2.6); b.ta -= m * (nx * nx - ny * ny); b.tb -= m * 2 * nx * ny; }; // flattened along the contact
-  const wall = (b, nx, ny, over) => { const f = over * 620 - (b.vx * nx + b.vy * ny) * 5; b.fx += nx * f; b.fy += ny * f; press(b, nx, ny, over); };
+  const wall = (b, nx, ny, over) => { const f = ease(over) * 620 - (b.vx * nx + b.vy * ny) * 5 * Math.min(1, over / 12); b.fx += nx * f; b.fy += ny * f; press(b, nx, ny, over); };
   for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
-    const p = balls[i], q = balls[j], dx = q.x - p.x, dy = q.y - p.y, need = p.r * Math.min(1, p.z) + q.r * Math.min(1, q.z) + 5; if (Math.abs(dx) > need || Math.abs(dy) > need) continue;
+    const p = balls[i], q = balls[j], dx = q.x - p.x, dy = q.y - p.y, need = p.r * Math.min(1, p.z) + q.r * Math.min(1, q.z) + 12; if (Math.abs(dx) > need || Math.abs(dy) > need) continue;
     const d = Math.hypot(dx, dy) || 1, over = need - d; if (over <= 0) continue;
-    const nx = dx / d, ny = dy / d, f = over * 520 + ((p.vx - q.vx) * nx + (p.vy - q.vy) * ny) * 7, hp = p === held?.b && held.moved, hq = q === held?.b && held.moved;
+    const nx = dx / d, ny = dy / d, f = ease(over) * 520 + ((p.vx - q.vx) * nx + (p.vy - q.vy) * ny) * 7 * Math.min(1, over / 12), hp = p === held?.b && held.moved, hq = q === held?.b && held.moved;
     if (!hp) { p.fx -= nx * f; p.fy -= ny * f; } if (!hq) { q.fx += nx * f; q.fy += ny * f; }
     press(p, nx, ny, over); press(q, nx, ny, over);
   }
@@ -899,7 +900,7 @@ function step(dt, t) {
     b.vx += b.fx * dt; b.vy += b.fy * dt;
     const v = Math.hypot(b.vx, b.vy), max = mine ? 6000 : 1900; if (v > max) { b.vx *= max / v; b.vy *= max / v; }
     b.x += b.vx * dt; b.y += b.vy * dt;
-    const hx = b.x - b.hx, hy = b.y - b.hy, far = Math.hypot(hx, hy); if (far > 15) { b.hx += hx * (1 - 15 / far); b.hy += hy * (1 - 15 / far); } // pushed away for good
+    const hx = b.x - b.hx, hy = b.y - b.hy, far = Math.hypot(hx, hy); if (far > 18) { b.hx += hx * (1 - 18 / far); b.hy += hy * (1 - 18 / far); } // pushed away for good
     if (still) { b.a = b.b = 0; b.z = 1; continue; }
     if (v > 1) { const m = Math.min(0.09, v / 10000); b.ta += m * ((b.vx * b.vx - b.vy * b.vy) / v / v); b.tb += m * 2 * b.vx * b.vy / v / v; } // stretched along the way it moves
     b.va += ((b.ta - b.a) * 380 - b.va * 15) * dt; b.vb += ((b.tb - b.b) * 380 - b.vb * 15) * dt; b.a += b.va * dt; b.b += b.vb * dt;
@@ -908,11 +909,12 @@ function step(dt, t) {
     b.vz += (((mine ? 1.1 : b === held?.b ? 0.92 : b === over ? 1.06 : 1) - b.z) * 260 - b.vz * 17) * dt; b.z += b.vz * dt;
   }
 }
-let over = null, before = 0, lag = 0;
+let over = null, before = 0, clock = 0;
 function roll(t) {
   rolling = 0; if (!balls.length || !room) return;
-  lag = Math.min(0.05, lag + (t - before) / 1000); before = t;
-  while (lag >= 1 / 240) { step(1 / 240, t / 1000); lag -= 1 / 240; }
+  const dt = Math.min(0.05, Math.max(0, t - before) / 1000), n = Math.ceil(dt * 240); // whole frame, in equal small steps, so nothing is left over to stutter
+  for (let i = 1; i <= n; i++) step(dt / n, clock += dt / n);
+  before = t;
   balls.forEach(paint);
   const moving = held?.moved || balls.some((b) => Math.hypot(b.vx, b.vy) > 40);
   if (room.touched && !held && (!moving || t > room.touched + 5000)) { // at rest again: remember the places
