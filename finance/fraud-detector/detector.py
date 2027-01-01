@@ -29,6 +29,7 @@ LABELS = {
 MIN_COVERAGE = 0.5  # below this share of usable checks a company is not ranked
 HIGH, MEDIUM = 60, 30
 MIN_BENFORD_NUMBERS = 100
+MATERIAL = 0.03  # a balance below this share of total assets cannot hide much
 
 
 class InputError(ValueError):
@@ -130,6 +131,13 @@ def days_check(c: Company, stock: str, flow: str, what: str) -> Check:
     ]
     if len(days) < 2:
         return Check(None, f"{what}の日数を2年分計算できません")
+    shares = [
+        y.get(stock) / y.get("total_assets")
+        for y in c.years
+        if y.get(stock) is not None and (y.get("total_assets") or 0) > 0
+    ]
+    if shares and max(shares) < MATERIAL:
+        return Check(0, f"{what}: 残高が最大でも総資産の{max(shares) * 100:.1f}%と小さい")
     # Under 15 days the ratio jumps around on amounts that do not matter.
     floor = 15
     candidates = []

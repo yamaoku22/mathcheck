@@ -52,6 +52,16 @@ def test_tiny_receivables_are_ignored():
     assert evaluate(company({"receivables": 5}, {"receivables": 30})).checks["receivables"].score == 0
 
 
+def test_immaterial_balance_is_ignored():
+    assert evaluate(company({"inventories": 0}, {"inventories": 20, "cost_of_sales": 100})).checks["inventory"].score == 0
+
+
+def test_known_miss_alt():
+    """A real fraud these checks do not catch. Documented in the README, not tuned away."""
+    r = evaluate(load_csv(DEMO.with_name("known_case_alt.csv"))[0])
+    assert r.level == "低"
+
+
 def test_benford_needs_enough_numbers():
     c = company({})
     c.years[0].digits = [5] * 9
