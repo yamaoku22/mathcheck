@@ -1,0 +1,6 @@
+ticker,name,value,price,target
+VOO,Vanguard S&P 500 ETF,129287.60,540,40
+VXUS,Vanguard Total International Stock ETF,23619.85,68,15
+BND,Vanguard Total Bond Market ETF,44753.40,73,30
+GLD,SPDR Gold Shares,31078.75,245,10
+CASH,現金,19890.40,,5

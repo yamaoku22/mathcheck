@@ -1,0 +1,4 @@
+ticker,name,shares,value,price,lot,target
+A001,サンプル株式A(100株単位),300,,2500,100,40
+B002,サンプルETF B(1口単位),200,,3100,1,40
+CASH,現金,,400000,,,20
